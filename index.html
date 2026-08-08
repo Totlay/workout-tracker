@@ -492,7 +492,8 @@ const PROGRAM = [
   ]},
   { d:12, title:"Squat (Paused Light)", ex:[
       {name:"Squat (Paused Light)", main:true, sets:3, target:"3 · 2 · 2"},
-      {name:"Tricep Pushdowns", sets:4},
+      {name:"Skullcrushers",    sets:2},
+      {name:"Tricep Pushdowns", sets:2},
       {name:"Lateral Raises",   sets:3},
       {name:"Hamstring Curls",  sets:2}
   ]},
@@ -510,30 +511,126 @@ const MAIN_EX = new Set(PROGRAM.flatMap(d => d.ex.filter(e => e.main).map(e => e
    STORAGE
    ═══════════════════════════════════════════════════════════ */
 const KEY = "mesocycle.v1";
-let memoryOnly = false;
+let memoryOnly = false;   /* storage unavailable — entries live in memory only */
+let readOnly   = false;   /* stored data is NEWER than this build — refuse to write */
+
+/* ─── schema ──────────────────────────────────────────────────
+   Logged sets are keyed by DATE and EXERCISE NAME, deliberately
+   independent of PROGRAM. Adding a day, adding an exercise or
+   changing a set count is therefore free — nothing stored has to
+   change, and exercisesForDate() still surfaces anything logged
+   under a name the program no longer lists.
+
+   Two things are NOT free, and both go through a migration:
+     • renaming an exercise — history stays under the old key, so
+       PRs and the "last session" chain silently split in two;
+     • changing the shape of a session object.
+
+   To ship either: bump SCHEMA, add the migration under the version
+   it upgrades FROM, and never delete an old one. A phone can sit on
+   a cached build for months and arrive needing the whole chain. */
+const SCHEMA = 1;
+
+const MIGRATIONS = {
+  /* 1: s => { renameExercise(s, "Cable Curls", "Incline Cable Curls"); return s; } */
+};
+
+/* Fold one exercise's history into another, merging rather than
+   overwriting where both exist on a date. Use from a migration. */
+function renameExercise(state, from, to){
+  Object.values(state.sessions || {}).forEach(sess => {
+    const sets = (sess.ex || {})[from];
+    if(!sets) return;
+    sess.ex[to] = (sess.ex[to] || []).concat(sets);
+    delete sess.ex[from];
+    if(Array.isArray(sess.extra)){
+      sess.extra = sess.extra.map(n => n === from ? to : n)
+                             .filter((n, i, a) => a.indexOf(n) === i);
+    }
+  });
+  return state;
+}
 
 function blankState(){
-  return { version:1, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{} };
+  return { version:SCHEMA, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{} };
 }
+
+/* Unparseable data is quarantined, never overwritten — a bad parse is
+   exactly when the bytes are most worth keeping. Recover with
+   localStorage.getItem("mesocycle.v1.corrupt") in the console. */
+function quarantine(raw){
+  try{ localStorage.setItem(KEY + ".corrupt", raw); }catch(_){}
+}
+
+/* The exact bytes we last read or wrote. If storage no longer matches, some
+   other tab has written since, and this copy is stale — never flush a stale
+   copy over a fresh one. */
+let stamp = null;
+
 function load(){
+  let raw = null;
   try{
-    const raw = localStorage.getItem(KEY);
-    if(!raw) return blankState();
-    const s = JSON.parse(raw);
-    return Object.assign(blankState(), s);
+    raw = localStorage.getItem(KEY);
   }catch(e){
     memoryOnly = true;
     return blankState();
   }
+  if(!raw) return blankState();
+  stamp = raw;
+
+  let s;
+  try{
+    s = JSON.parse(raw);
+    if(!s || typeof s !== "object" || typeof s.sessions !== "object") throw new Error("shape");
+  }catch(e){
+    quarantine(raw);
+    memoryOnly = true;
+    return blankState();
+  }
+
+  if(tooNew(s)){
+    /* An older build — most likely a phone still serving a cached copy —
+       must not write over data a newer one wrote. Show it, refuse to save. */
+    readOnly = true;
+    return Object.assign(blankState(), s);
+  }
+  try{
+    s = applyMigrations(s);
+  }catch(e){
+    quarantine(raw);
+    readOnly = true;
+  }
+  return Object.assign(blankState(), s);
+}
+
+function versionOf(s){ return typeof s.version === "number" ? s.version : 1; }
+function tooNew(s){ return versionOf(s) > SCHEMA; }
+
+/* Walk the stored object up to SCHEMA. Also the path a restored backup
+   takes, so an old export is upgraded on the way in rather than becoming
+   a second, subtly different shape in circulation. */
+function applyMigrations(s){
+  for(let i = versionOf(s); i < SCHEMA; i++){
+    if(MIGRATIONS[i]) s = MIGRATIONS[i](s);
+  }
+  s.version = SCHEMA;
+  return s;
 }
 let S = load();
 
+/* Ask the browser not to evict this origin under storage pressure.
+   Advisory — Chrome grants it to installed apps — and harmless if refused. */
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
 let saveTimer = null;
 function save(quiet){
+  if(readOnly){ pulse("Not saved — newer data on this device"); return; }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try{
-      localStorage.setItem(KEY, JSON.stringify(S));
+      const out = JSON.stringify(S);
+      localStorage.setItem(KEY, out);
+      stamp = out;
       if(!quiet) pulse("Saved");
     }catch(e){
       memoryOnly = true;
@@ -762,6 +859,11 @@ function render(){
 function renderBanner(){
   const b = document.getElementById("banner");
   let html = "";
+  if(readOnly){
+    html += '<div class="banner"><b>This copy of the app is out of date.</b> ' +
+            'The data on this device was written by a newer version, so nothing ' +
+            'you type here will be saved. Reload with the network on to update.</div>';
+  }
   if(memoryOnly){
     html += '<div class="banner"><b>Storage is blocked in this browser.</b> ' +
             'Entries live in memory only and vanish on reload. Open the file directly ' +
@@ -1179,8 +1281,14 @@ function openBackup(){
     try{
       const parsed = JSON.parse(document.getElementById("jsonbox").value);
       if(!parsed || typeof parsed.sessions !== "object") throw new Error("no sessions");
+      if(tooNew(parsed)){
+        alert("That backup was written by a newer version of the app than this one. " +
+              "Open the current version and restore it there, so nothing is lost in translation.");
+        return;
+      }
       if(!confirm("Replace all current data with this backup?")) return;
-      S = Object.assign(blankState(), parsed);
+      S = Object.assign(blankState(), applyMigrations(parsed));
+      readOnly = false;
       save(); closeModal(); render(); pulse("Restored");
     }catch(err){
       alert("That is not a valid backup. Paste the full JSON, starting with { and ending with }.");
@@ -1251,9 +1359,32 @@ document.addEventListener("keydown", e => {
   }catch(_){}
 })();
 
+/* Another tab wrote. Adopt it instead of racing it — two copies of the same
+   log drifting apart is worse than losing this tab's caret position. */
+window.addEventListener("storage", e => {
+  if(e.key !== KEY || e.newValue == null) return;
+  try{
+    const s = JSON.parse(e.newValue);
+    if(typeof s.sessions !== "object") return;
+    if(tooNew(s)) readOnly = true;
+    else S = Object.assign(blankState(), applyMigrations(s));
+    stamp = e.newValue;
+    render();
+  }catch(_){}
+});
+
+/* Flush the pending debounce on the way out — but only if storage still
+   holds what we last saw. If it does not, someone else has written since
+   and this copy is stale; dropping our tail is the lesser loss. */
 window.addEventListener("beforeunload", () => {
   clearTimeout(saveTimer);
-  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(_){}
+  if(readOnly || memoryOnly) return;
+  try{
+    if(localStorage.getItem(KEY) !== stamp) return;
+    const out = JSON.stringify(S);
+    localStorage.setItem(KEY, out);
+    stamp = out;
+  }catch(_){}
 });
 
 render();
