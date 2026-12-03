@@ -1,7 +1,8 @@
-# Mesocycle — 14-Day Log
+# Mesocycle — Training Log
 
-A single-page training log for a 14-day microcycle. Installs on Android as an
-offline PWA, tracks PRs, and exports every logged set to a spreadsheet.
+A single-page training log that runs several programs side by side. Installs
+on Android as an offline PWA, tracks PRs, and exports every logged set to a
+spreadsheet.
 
 **Live:** https://totlay.github.io/workout-tracker/
 
@@ -22,9 +23,12 @@ repo being public exposes the app's source, never your data.
 The **Export CSV** button at the bottom of the app writes one row per set:
 
 ```
-date, weekday, cycle, cycle_day, day_title, exercise, is_main_lift,
+date, weekday, program, cycle, cycle_day, day_title, exercise, is_main_lift,
 set, weight, unit, reps, est_1rm, notes
 ```
+
+For a weekly program `cycle` is the week of the block and `cycle_day` the
+weekday (Monday = 1).
 
 Rows are ordered by date, `est_1rm` is Epley (`weight × (1 + reps ÷ 30)`), and
 notes containing commas are quoted properly. In Sheets: **File → Import →
@@ -34,6 +38,34 @@ the same dialog gives you the identical text to paste into a blank sheet.
 **Backup JSON** next to it is the complete state — sets, notes, and the cycle
 anchor — and **Restore** rebuilds it exactly. That is also how you move a log
 between origins, since each origin has its own storage.
+
+## Programs
+
+`PROGRAMS` in `index.html` holds every program. Each has a schedule kind:
+
+| Kind | Position | Example |
+| --- | --- | --- |
+| `cycle14` | Day 1–14, counted from the cycle anchor in Setup | Summer 2026 |
+| `weekly` | Weekday, `days[0]` = Monday | LiftBJJ 1 |
+
+Which program a date runs is decided by the **timeline** (`S.blocks`): each
+block starts on a date and runs until the next one. Setup edits the start
+dates. A session stores the program it was logged under, and that stored value
+always wins, so moving a start date never relabels days already logged. The
+program chip in the header overrides a single date.
+
+"Last" on each set row compares like with like: the same program and the same
+slot (cycle day, or weekday). When there is no such session yet, as in the
+first week of a new program, it falls back to the most recent session of that
+exercise on any day. The card then says *Last (other day)* and hides *Repeat
+last*.
+
+A slot with `alts` (the back-extension slot: hip hinge or lumbar) shows a
+toggle. The chosen variant is the name the sets are logged under, so each
+variant keeps its own PRs. Switching moves any sets already typed that day.
+
+Exercise names are shared across programs wherever it is the same lift
+(`Pullups`, `Squat`, `Bench Press`, …), so PRs and history carry across.
 
 ## Files
 

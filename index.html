@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0D1014">
-<title>Mesocycle — 14-Day Log</title>
+<title>Mesocycle — Training Log</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
 
@@ -125,6 +125,35 @@ h1{
   letter-spacing:.005em;text-transform:uppercase;line-height:1.06;text-wrap:balance;
 }
 h1.rest{color:var(--dim)}
+h1{flex:1;min-width:0}
+/* Which program this day is logged under. Tap to override for this date. */
+.progchip{
+  flex:0 0 auto;align-self:center;
+  font-family:var(--disp);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-2);border:1px solid var(--line);border-radius:99px;padding:4px 9px;
+  background:var(--surface);white-space:nowrap;
+}
+.progchip::after{content:" ▾";color:var(--faint)}
+.progchip:active{border-color:var(--accent);color:var(--accent)}
+
+/* variant toggle on a switchable slot (e.g. hip hinge / lumbar) */
+.alts{display:flex;gap:5px;padding:8px 12px 0}
+.alt{
+  font-family:var(--disp);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  border:1px solid var(--line);border-radius:7px;padding:5px 10px;color:var(--dim);
+  background:var(--surface);
+}
+.alt.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
+
+/* program picker rows */
+.pick{
+  width:100%;text-align:left;border:1px solid var(--line);border-radius:10px;
+  background:var(--surface);padding:11px 12px;margin-bottom:8px;
+  display:flex;flex-direction:column;gap:2px;
+}
+.pick b{font-family:var(--disp);font-size:15px;letter-spacing:.04em;text-transform:uppercase}
+.pick span{font-size:12px;color:var(--faint)}
+.pick.on{border-color:var(--accent);background:var(--accent-soft)}
 
 /* 14-day program strip */
 .strip{
@@ -397,6 +426,7 @@ textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)
     <div class="title">
       <span class="pos" id="pos"></span>
       <h1 id="h1"></h1>
+      <button class="progchip" id="prog" data-act="program" aria-label="Program for this day"></button>
     </div>
     <div class="strip" id="strip"></div>
   </div>
@@ -426,8 +456,17 @@ textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)
 "use strict";
 
 /* ═══════════════════════════════════════════════════════════
-   PROGRAM — 14-day microcycle
+   PROGRAMS
+   Each program is a list of days plus a schedule kind:
+     cycle14 — position counted from the anchor date in steps of 14
+     weekly  — position is the weekday, days[0] = Monday
+   Which program a date belongs to comes from S.blocks (start dates),
+   unless the session itself stores `program` (an override, or simply
+   the program it was logged under — stored truth always wins).
+
    `main:true` marks a primary compound (highlighted card).
+   `alts` makes a slot switchable between variants; the chosen name is
+   the key the sets are logged under, so each variant has its own PRs.
    ═══════════════════════════════════════════════════════════ */
 const PULL_ACC = [
   {name:"Cable Curls",          sets:2},
@@ -437,7 +476,7 @@ const PULL_ACC = [
 ];
 const BW_HINT = "Weight = added load. Leave 0 for bodyweight.";
 
-const PROGRAM = [
+const SUMMER_2026 = [
   { d:1, title:"Bench (Vol) + Squat (Vol)", ex:[
       {name:"Squat",            main:true, sets:3, target:"6 · 5 · 5", note:"Top set 6, two backoffs @ 5"},
       {name:"Bench Press",      main:true, sets:3, target:"8 · 7 · 7", note:"Top set 8, two backoffs @ 7"},
@@ -504,8 +543,80 @@ const PROGRAM = [
   { d:14, title:"Rest", rest:true, ex:[] }
 ];
 
-const ALL_EX = [...new Set(PROGRAM.flatMap(d => d.ex.map(e => e.name)))].sort();
-const MAIN_EX = new Set(PROGRAM.flatMap(d => d.ex.filter(e => e.main).map(e => e.name)));
+/* LiftBJJ 1 — 3 upper / 2 lower, BJJ Mon + Sun.
+   Names match Summer 2026 wherever it is the same lift, so PRs and
+   history carry straight across. SS = superset with its neighbour. */
+const BACK_EXT = [
+  {name:"Back Extension (Hip Hinge)", label:"Hip hinge"},
+  {name:"Lumbar Extension",           label:"Lumbar"}
+];
+const SS = " · SS";
+const LOWER_ACC = [
+  {name:"Hip Abductor",    sets:3, target:"3 × 10–15" + SS, note:"0–1 RIR, 1 s peak squeeze."},
+  {name:"Hip Adductor",    sets:2, target:"2 × 10–15" + SS, note:"0–1 RIR, 1 s stretch pause."},
+  {name:"Calf Raise",      sets:3, target:"2–3 × 10–15" + SS, note:"1 s pause at the bottom. Drop to 2 if drained."},
+  {name:"Cable Ab Crunch", sets:3, target:"2–3 × 8–12" + SS, note:"Drop to 2 if drained."}
+];
+
+const LIFTBJJ_1 = [
+  { d:1, title:"BJJ · No-Gi 17:30", mat:true, ex:[] },
+  { d:2, title:"Upper 1 · Pull-up Vol + Bench Vol", ex:[
+      {name:"Pullups",     main:true, sets:3, target:"3 × 6–8 (ramp to 4)",
+       note:"RPE 7.5–8. +1.25 kg when all sets hit 8 cleanly. " + BW_HINT},
+      {name:"Bench Press", main:true, sets:4, target:"4 × 7–8",
+       note:"RPE 7.5–8. +2.5 kg when all sets hit 8 cleanly."},
+      {name:"Preacher Curl",    sets:3, target:"3 × 8–12",  note:"0–1 RIR, full stretch."},
+      {name:"Tricep Pushdowns", sets:3, target:"3 × 10–15", note:"0–1 RIR."},
+      {name:"Lateral Raises",   sets:3, target:"3 × 10–15", note:"0–1 RIR."}
+  ]},
+  { d:3, title:"Lower 1 · Heavy Squat", ex:[
+      {name:"Squat", main:true, sets:4, target:"4 × 5",
+       note:"RPE 7–7.5. +2.5 kg when all sets are clean, linear toward ~100 kg."},
+      {name:"Hamstring Curls", sets:3, target:"3 × 8–12", note:"Seated. 0–1 RIR."},
+      {slot:"backext", alts:BACK_EXT, sets:3, target:"3 × 10–15",
+       note:"Hip hinge: low pad, hard 0° glute lockout. Lumbar: pelvis locked, curl and uncurl the spine."},
+      ...LOWER_ACC
+  ]},
+  { d:4, title:"Upper 2 · Heavy Bench + Pull-up Speed", ex:[
+      {name:"Bench Press", main:true, sets:4, target:"1 × 4–5 + 3 × 5",
+       note:"Top set RPE 8, back-offs −10%."},
+      {name:"Pullups",     main:true, sets:4, target:"4 × 4",
+       note:"~70–72.5% of rolling total-load e1RM (RPE 6–7). Strict 1 s dead-hang pause, max bar speed. " + BW_HINT},
+      {name:"Wide-Bar Cable Row", sets:3, target:"3 × 8–12", note:"Straps. Upright torso, elbows flared 60–75°."},
+      {name:"Hammer Curl",        sets:3, target:"3 × 8–12", note:"0–1 RIR."},
+      {name:"Lateral Raises",     sets:3, target:"3 × 10–15", note:"0–1 RIR."}
+  ]},
+  { d:5, title:"Lower 2 · Volume Squat + Lower Back", ex:[
+      {name:"Squat", main:true, sets:4, target:"4 × 7–8",
+       note:"RPE 7–7.5, about 80–85% of Wednesday's load."},
+      {slot:"backext", alts:BACK_EXT, pick:"Lumbar Extension", sets:3, target:"3 × 8–12",
+       note:"RPE 8, always after squats. Lumbar: pelvis locked, curl and uncurl the spine. Hip hinge: low pad, glute lockout."},
+      {name:"Hamstring Curls", sets:3, target:"3 × 8–12", note:"Seated. 0–1 RIR."},
+      ...LOWER_ACC
+  ]},
+  { d:6, title:"Upper 3 · Heavy Pull-ups", ex:[
+      {name:"Pullups", main:true, sets:4, target:"1 × 4–5 + 3 × 5–6",
+       note:"Top set RPE 8 (hard floor: 4 clean reps). Back-offs −8 to −10% of total load (BW + belt), not of the belt. " + BW_HINT},
+      {name:"Wide-Bar Cable Row", sets:3, target:"3 × 8–12",    note:"Straps. Elbows flared 60–75°."},
+      {name:"Tricep Pushdowns",   sets:4, target:"4 × 10–15",   note:"0–1 RIR."},
+      {name:"Preacher Curl",      sets:3, target:"2–3 × 8–12",  note:"0–1 RIR, full stretch."},
+      {name:"Lateral Raises",     sets:3, target:"2–3 × 10–15", note:"0–1 RIR."}
+  ]},
+  { d:7, title:"Open Mat 12:00", mat:true, ex:[] }
+];
+
+const PROGRAMS = {
+  "summer-2026": { id:"summer-2026", name:"Summer 2026", kind:"cycle14", days:SUMMER_2026 },
+  "liftbjj-1":   { id:"liftbjj-1",   name:"LiftBJJ 1",   kind:"weekly",  days:LIFTBJJ_1 }
+};
+const FIRST_PROGRAM = "summer-2026";
+const LIFTBJJ_START = "2026-11-30";   /* Monday of the week the plan began */
+
+/* Every concrete exercise name a slot can produce — alts expand to each variant. */
+function namesOf(exDef){ return exDef.alts ? exDef.alts.map(a => a.name) : [exDef.name]; }
+const ALL_DAYS = Object.values(PROGRAMS).flatMap(p => p.days);
+const ALL_EX  = [...new Set(ALL_DAYS.flatMap(d => d.ex.flatMap(namesOf)))].sort();
+const MAIN_EX = new Set(ALL_DAYS.flatMap(d => d.ex.filter(e => e.main).flatMap(namesOf)));
 
 /* ═══════════════════════════════════════════════════════════
    STORAGE
@@ -516,7 +627,7 @@ let readOnly   = false;   /* stored data is NEWER than this build — refuse to 
 
 /* ─── schema ──────────────────────────────────────────────────
    Logged sets are keyed by DATE and EXERCISE NAME, deliberately
-   independent of PROGRAM. Adding a day, adding an exercise or
+   independent of PROGRAMS. Adding a day, adding an exercise or
    changing a set count is therefore free — nothing stored has to
    change, and exercisesForDate() still surfaces anything logged
    under a name the program no longer lists.
@@ -529,10 +640,19 @@ let readOnly   = false;   /* stored data is NEWER than this build — refuse to 
    To ship either: bump SCHEMA, add the migration under the version
    it upgrades FROM, and never delete an old one. A phone can sit on
    a cached build for months and arrive needing the whole chain. */
-const SCHEMA = 1;
+const SCHEMA = 2;
 
 const MIGRATIONS = {
-  /* 1: s => { renameExercise(s, "Cable Curls", "Incline Cable Curls"); return s; } */
+  /* 1 → 2: multiple programs. Every session logged so far was the 14-day
+     cycle, so each is stamped with it, and the program timeline is added.
+     The cycle anchor (anchorDate/anchorDay) stays where it was and now
+     belongs to Summer 2026 alone. */
+  1: s => {
+    Object.values(s.sessions || {}).forEach(sess => { if(!sess.program) sess.program = "summer-2026"; });
+    if(!Array.isArray(s.blocks)) s.blocks = defaultBlocks();
+    return s;
+  }
+  /* e.g. 2: s => { renameExercise(s, "Cable Curls", "Incline Cable Curls"); return s; } */
 };
 
 /* Fold one exercise's history into another, merging rather than
@@ -551,8 +671,13 @@ function renameExercise(state, from, to){
   return state;
 }
 
+/* Program timeline: each block runs from its start date until the next
+   block starts. The first block has no start — it covers everything before. */
+function defaultBlocks(){
+  return [ { program:FIRST_PROGRAM, start:null }, { program:"liftbjj-1", start:LIFTBJJ_START } ];
+}
 function blankState(){
-  return { version:SCHEMA, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{} };
+  return { version:SCHEMA, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{}, blocks:defaultBlocks() };
 }
 
 /* Unparseable data is quarantined, never overwritten — a bad parse is
@@ -667,13 +792,54 @@ const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","
 function fmtDate(s){ const d = parseISO(s); return MON[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear(); }
 function fmtShort(s){ const d = parseISO(s); return MON[d.getMonth()] + " " + d.getDate(); }
 
-/* cycle position */
+/* ─── which program a date belongs to ──────────────────────── */
+function blocks(){
+  const b = Array.isArray(S.blocks) && S.blocks.length ? S.blocks : defaultBlocks();
+  return b.slice().sort((x, y) => (x.start || "") < (y.start || "") ? -1 : 1);
+}
+function blockFor(dateStr){
+  let hit = null;
+  for(const b of blocks()) if(!b.start || b.start <= dateStr) hit = b;
+  return hit || { program:FIRST_PROGRAM, start:null };
+}
+/* Stored truth wins: a session remembers the program it was logged under,
+   so moving a block's start date never relabels what is already logged. */
+function programFor(dateStr){
+  const s = S.sessions[dateStr];
+  const id = (s && PROGRAMS[s.program]) ? s.program : blockFor(dateStr).program;
+  return PROGRAMS[id] || PROGRAMS[FIRST_PROGRAM];
+}
+
+/* cycle14 position — the anchor belongs to Summer 2026 */
 function offset(dateStr){
   return daysBetween(S.anchorDate, dateStr) + (S.anchorDay - 1);
 }
 function dayNumOf(dateStr){ const o = offset(dateStr); return ((o % 14) + 14) % 14 + 1; }
 function cycleOf(dateStr){ return Math.floor(offset(dateStr) / 14) + 1; }
-function dayDef(n){ return PROGRAM[n-1]; }
+
+/* weekly position — Monday = 1 … Sunday = 7 */
+function isoDow(dateStr){ return (parseISO(dateStr).getDay() + 6) % 7 + 1; }
+function mondayOf(dateStr){ return addDays(dateStr, -(isoDow(dateStr) - 1)); }
+function weekOf(dateStr){
+  const b = blockFor(dateStr);
+  if(!b.start) return 1;
+  return Math.floor(daysBetween(mondayOf(b.start), mondayOf(dateStr)) / 7) + 1;
+}
+
+/* Slot = position inside the program: cycle day 1–14, or weekday 1–7.
+   The "last session" comparison is slot-to-slot. */
+function slotOf(dateStr){
+  return programFor(dateStr).kind === "weekly" ? isoDow(dateStr) : dayNumOf(dateStr);
+}
+function dayDefFor(dateStr){ return programFor(dateStr).days[slotOf(dateStr) - 1]; }
+function slotLabel(dateStr){
+  return programFor(dateStr).kind === "weekly" ? DOW[parseISO(dateStr).getDay()].slice(0,3) : "D" + dayNumOf(dateStr);
+}
+function posLabel(dateStr){
+  return programFor(dateStr).kind === "weekly"
+    ? "W" + weekOf(dateStr)
+    : "D" + dayNumOf(dateStr) + " · C" + cycleOf(dateStr);
+}
 
 /* ═══════════════════════════════════════════════════════════
    SESSION ACCESS
@@ -681,7 +847,8 @@ function dayDef(n){ return PROGRAM[n-1]; }
 function getSession(dateStr, create){
   let s = S.sessions[dateStr];
   if(!s && create){
-    s = { dayNum: dayNumOf(dateStr), notes:"", ex:{}, extra:[] };
+    const program = programFor(dateStr).id;
+    s = { program, dayNum: slotOf(dateStr), notes:"", ex:{}, extra:[] };
     S.sessions[dateStr] = s;
   }
   return s;
@@ -710,23 +877,29 @@ function fmtNum(n){
 
 /* ═══════════════════════════════════════════════════════════
    THE "LAST SESSION" RULE
-   Most recent EARLIER date whose cycle-day matches, with data
-   for this exercise. Normally exactly 14 days back; falls
-   back further if that day was skipped.
+   Most recent EARLIER date in the same program and slot (cycle
+   day, or weekday) with data for this exercise — normally 14 or
+   7 days back, further if that day was skipped.
+   If there is none (first week of a new program), fall back to
+   the most recent session of this exercise on any day, flagged
+   same:false so the card can say so and not offer "Repeat last".
    ═══════════════════════════════════════════════════════════ */
 const sortedDatesDesc = () => Object.keys(S.sessions).sort().reverse();
 
 function lastSession(dateStr, exName){
-  const target = dayNumOf(dateStr);
+  const prog = programFor(dateStr).id, slot = slotOf(dateStr);
+  let any = null;
   for(const d of sortedDatesDesc()){
     if(d >= dateStr) continue;
-    if(dayNumOf(d) !== target) continue;
     const sets = (S.sessions[d].ex || {})[exName];
     if(!sets) continue;
     const filled = sets.filter(x => x && num(x.r) !== null);
-    if(filled.length) return { date:d, sets:filled, ago:daysBetween(d, dateStr) };
+    if(!filled.length) continue;
+    const hit = { date:d, sets:filled, ago:daysBetween(d, dateStr) };
+    if(programFor(d).id === prog && slotOf(d) === slot) return Object.assign(hit, { same:true });
+    if(!any) any = Object.assign(hit, { same:false });
   }
-  return null;
+  return any;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -791,9 +964,22 @@ function rowFlags(w, r, pr){
    ═══════════════════════════════════════════════════════════ */
 let view = isoToday();
 
+/* A slot with `alts` resolves to one concrete exercise for this date:
+   the session's explicit pick, else whichever variant already has sets,
+   else the day's default. */
+function resolveAlt(dateStr, exDef){
+  if(!exDef.alts) return exDef;
+  const s = S.sessions[dateStr];
+  const names = exDef.alts.map(a => a.name);
+  let name = s && s.pick && names.includes(s.pick[exDef.slot]) ? s.pick[exDef.slot] : null;
+  if(!name && s) name = names.find(n => (s.ex[n] || []).some(x => x && (num(x.w) !== null || num(x.r) !== null))) || null;
+  if(!name) name = exDef.pick && names.includes(exDef.pick) ? exDef.pick : names[0];
+  return Object.assign({}, exDef, { name });
+}
+
 function exercisesFor(dateStr){
-  const def = dayDef(dayNumOf(dateStr));
-  const list = def.ex.slice();
+  const def = dayDefFor(dateStr);
+  const list = def.ex.map(e => resolveAlt(dateStr, e));
   const s = S.sessions[dateStr];
   if(s && s.extra){
     s.extra.forEach(n => {
@@ -815,31 +1001,47 @@ function esc(s){
 }
 
 function render(){
-  const dn  = dayNumOf(view);
-  const def = dayDef(dn);
-  const d   = parseISO(view);
+  const prog = programFor(view);
+  const def  = dayDefFor(view);
+  const d    = parseISO(view);
 
   document.getElementById("dow").textContent = DOW[d.getDay()];
   const dtEl = document.getElementById("dt");
   dtEl.textContent = fmtDate(view);
   dtEl.classList.toggle("today", view === isoToday());
 
-  document.getElementById("pos").textContent = "D" + dn + " · C" + cycleOf(view);
+  document.getElementById("pos").textContent = posLabel(view);
+  document.getElementById("prog").textContent = prog.name;
   const h1 = document.getElementById("h1");
   h1.textContent = def.title;
-  h1.classList.toggle("rest", !!def.rest);
+  h1.classList.toggle("rest", !!(def.rest || def.mat));
 
-  /* program strip */
-  const cycleStart = addDays(view, -(dn - 1));
-  document.getElementById("strip").innerHTML = PROGRAM.map(p => {
-    const dt = addDays(cycleStart, p.d - 1);
-    const cls = ["cell"];
-    if(p.rest) cls.push("rest");
-    if(hasData(dt)) cls.push("logged");
-    if(p.d === dn) cls.push("now");
-    return '<button class="' + cls.join(" ") + '" data-act="goto" data-date="' + dt + '" ' +
-           'title="Day ' + p.d + ' — ' + esc(p.title) + ' — ' + fmtShort(dt) + '">' + p.d + "</button>";
-  }).join("");
+  /* program strip: the 14-day cycle, or this Monday–Sunday */
+  const strip = document.getElementById("strip");
+  if(prog.kind === "weekly"){
+    const mon = mondayOf(view);
+    strip.innerHTML = prog.days.map((p, i) => {
+      const dt = addDays(mon, i);
+      const cls = ["cell"];
+      if(p.rest || p.mat) cls.push("rest");
+      if(hasData(dt)) cls.push("logged");
+      if(dt === view) cls.push("now");
+      return '<button class="' + cls.join(" ") + '" data-act="goto" data-date="' + dt + '" ' +
+             'title="' + esc(p.title) + ' — ' + fmtShort(dt) + '">' + "MTWTFSS"[i] + "</button>";
+    }).join("");
+  }else{
+    const dn = dayNumOf(view);
+    const cycleStart = addDays(view, -(dn - 1));
+    strip.innerHTML = prog.days.map(p => {
+      const dt = addDays(cycleStart, p.d - 1);
+      const cls = ["cell"];
+      if(p.rest) cls.push("rest");
+      if(hasData(dt)) cls.push("logged");
+      if(p.d === dn) cls.push("now");
+      return '<button class="' + cls.join(" ") + '" data-act="goto" data-date="' + dt + '" ' +
+             'title="Day ' + p.d + ' — ' + esc(p.title) + ' — ' + fmtShort(dt) + '">' + p.d + "</button>";
+    }).join("");
+  }
 
   renderBanner();
 
@@ -850,6 +1052,12 @@ function render(){
       '<div class="restcard"><div class="big">Rest</div>' +
       '<p>Nothing programmed. Eat, sleep, come back tomorrow.</p></div>' +
       notesHTML();
+  }else if(def.mat){
+    /* Mat day: no lifting programmed, but anything added still logs. */
+    day.innerHTML =
+      '<div class="restcard"><div class="big">Mat</div>' +
+      '<p>' + esc(def.title) + '. No lifting programmed — notes below until the BJJ journal lands.</p></div>' +
+      exercisesFor(view).map(exHTML).join("") + addExHTML() + notesHTML();
   }else{
     day.innerHTML = exercisesFor(view).map(exHTML).join("") + addExHTML() + notesHTML();
   }
@@ -869,7 +1077,8 @@ function renderBanner(){
             'Entries live in memory only and vanish on reload. Open the file directly ' +
             '(not in a private window) or export before you close it.</div>';
   }
-  if(Object.keys(S.sessions).length === 0 && S.anchorDate === isoToday() && S.anchorDay === 1){
+  if(Object.keys(S.sessions).length === 0 && programFor(view).kind === "cycle14" &&
+     S.anchorDate === isoToday() && S.anchorDay === 1){
     html += '<div class="banner"><b>Today is set as Day 1, Cycle 1.</b> ' +
             'If you are mid-cycle, fix the anchor in <button data-act="setup">Setup</button>.</div>';
   }
@@ -918,24 +1127,28 @@ function exHTML(exDef){
       '<h3 class="exn">' + esc(name) + "</h3>" +
       (exDef.target ? '<span class="ext">' + esc(exDef.target) + "</span>" : "") +
     "</div>" +
+    (exDef.alts ? '<div class="alts">' + exDef.alts.map(a =>
+        '<button class="alt' + (a.name === name ? " on" : "") + '" data-act="alt" data-slot="' + esc(exDef.slot) +
+        '" data-name="' + esc(a.name) + '">' + esc(a.label) + "</button>").join("") + "</div>" : "") +
     prCells(pr) +
     (exDef.note ? '<p class="hint">' + esc(exDef.note) + "</p>" : "") +
     '<div class="rows">' +
-      '<div class="rowhd"><span></span><span>' + S.unit + "</span><span></span><span>reps</span><span>last cycle</span></div>" +
+      '<div class="rowhd"><span></span><span>' + S.unit + "</span><span></span><span>reps</span><span>last</span></div>" +
       rows +
     "</div>" +
     '<div class="exf">' +
       '<button class="mini" data-act="addset">+ set</button>' +
       '<button class="mini" data-act="delset"' + (canShrink ? "" : " disabled") + ">&minus; set</button>" +
-      (last ? '<button class="mini key" data-act="fillall">Repeat last</button>' : "") +
+      (last && last.same ? '<button class="mini key" data-act="fillall">Repeat last</button>' : "") +
       '<span class="lastwhen">' +
-        (last ? "Last: " + fmtShort(last.date) + " · " + last.ago + "d ago" : "No prior " + dayLabel())  +
+        (last ? (last.same ? "Last: " : "Last (other day): ") + fmtShort(last.date) + " · " + last.ago + "d ago"
+              : "No prior " + dayLabel()) +
       "</span>" +
     "</div>" +
   "</section>";
 }
 
-function dayLabel(){ return "D" + dayNumOf(view); }
+function dayLabel(){ return slotLabel(view); }
 
 function addExHTML(){
   return '<button class="sub" data-act="addex" style="height:44px">+ Add exercise</button>';
@@ -954,7 +1167,8 @@ function renderFoot(){
     a + Object.values(s.ex||{}).reduce((b,x) => b + x.filter(y => y && num(y.r) !== null).length, 0), 0);
   document.getElementById("foot").innerHTML =
     "<b>" + n + "</b> session" + (n===1?"":"s") + " logged · <b>" + sets + "</b> working sets · " +
-    "cycle anchored to <code>" + S.anchorDate + "</code> as Day " + S.anchorDay + ".<br>" +
+    "today runs <b>" + esc(programFor(isoToday()).name) + "</b>; Summer 2026 cycle anchored to <code>" +
+    S.anchorDate + "</code> as Day " + S.anchorDay + ".<br>" +
     "Data lives in this browser on this device only. Back it up with Export CSV or Backup JSON.";
 }
 
@@ -1059,6 +1273,25 @@ document.addEventListener("click", e => {
       });
       save(true); render(); pulse("Filled from " + fmtShort(last.date)); break;
     }
+    case "alt": {
+      /* Switch a slot's variant for this date. Sets already typed move with
+         the switch (unless the target already has its own), so picking the
+         wrong variant first costs nothing. */
+      const sess = getSession(view, true);
+      const def  = dayDefFor(view).ex.find(x => x.slot === btn.dataset.slot);
+      if(!def) break;
+      const from = resolveAlt(view, def).name, to = btn.dataset.name;
+      if(from !== to){
+        const filled = xs => (xs || []).some(x => x && (num(x.w) !== null || num(x.r) !== null));
+        if(filled(sess.ex[from]) && !filled(sess.ex[to])){ sess.ex[to] = sess.ex[from]; delete sess.ex[from]; }
+        else if(!filled(sess.ex[from])) delete sess.ex[from];
+      }
+      sess.pick = sess.pick || {};
+      sess.pick[def.slot] = to;
+      save(true); render(); break;
+    }
+    case "program":    openProgramPicker(); break;
+    case "setprogram": setProgram(btn.dataset.id); break;
     case "addex":   addExercise(); break;
     case "setup":   openSetup();   break;
     case "prboard": openPRs();     break;
@@ -1074,7 +1307,7 @@ function addExercise(){
   const clean = n.trim();
   const s = getSession(view, true);
   s.extra = s.extra || [];
-  if(!s.extra.includes(clean) && !dayDef(dayNumOf(view)).ex.some(e => e.name === clean)) s.extra.push(clean);
+  if(!s.extra.includes(clean) && !exercisesFor(view).some(e => e.name === clean)) s.extra.push(clean);
   getSets(view, clean, true);
   save(true); render();
 }
@@ -1094,14 +1327,48 @@ function openModal(title, body){
 }
 function closeModal(){ document.getElementById("modal").innerHTML = ""; }
 
+/* Override the program for this one date. The timeline (Setup) decides
+   the default; this is for the odd day logged under the other plan. */
+function openProgramPicker(){
+  const cur = programFor(view).id, def = blockFor(view).program;
+  openModal("Program · " + fmtShort(view),
+    Object.values(PROGRAMS).map(p =>
+      '<button class="pick' + (p.id === cur ? " on" : "") + '" data-act="setprogram" data-id="' + p.id + '">' +
+        "<b>" + esc(p.name) + "</b><span>" +
+        (p.kind === "weekly" ? "Weekly · " + p.days.length + " days" : "14-day cycle") +
+        (p.id === def ? " · default for this date" : "") + "</span></button>").join("") +
+    "<p style='margin:6px 0 0;font-size:11.5px;color:var(--faint);line-height:1.5'>" +
+    "Applies to " + fmtShort(view) + " only. Which program runs when is set in Setup.</p>");
+}
+function setProgram(id){
+  if(!PROGRAMS[id]) return;
+  const sess = getSession(view, true);
+  sess.program = id;
+  sess.dayNum = slotOf(view);
+  save(); closeModal(); render();
+}
+
 function openSetup(){
+  if(!Array.isArray(S.blocks) || !S.blocks.length) S.blocks = defaultBlocks();
+  const timeline = blocks().map((b, i) => {
+    const p = PROGRAMS[b.program] || { name:b.program };
+    return b.start
+      ? '<label class="fld"><span class="lbl">' + esc(p.name) + ' starts</span>' +
+          '<input type="date" data-block="' + i + '" value="' + b.start + '"></label>'
+      : '<div class="fld"><span class="lbl">' + esc(p.name) + '</span>' +
+          '<span class="help" style="margin-top:0">Everything before the next program starts.</span></div>';
+  }).join("");
   openModal("Setup",
-    '<label class="fld"><span class="lbl">Cycle anchor date</span>' +
+    timeline +
+    '<p class="help" style="margin:-4px 0 16px;font-size:11.5px;color:var(--faint);line-height:1.5">' +
+      "Days already logged keep the program they were logged under; a start date only decides new days. " +
+      "Override a single day with the program chip in the header.</p>" +
+    '<label class="fld"><span class="lbl">Summer 2026 · cycle anchor date</span>' +
       '<input type="date" id="anchorDate" value="' + S.anchorDate + '">' +
       '<span class="help">Pick any date you know the cycle position of — usually today.</span></label>' +
     '<label class="fld"><span class="lbl">That date is Day…</span>' +
       "<select id='anchorDay'>" +
-        PROGRAM.map(p => '<option value="' + p.d + '"' + (p.d === S.anchorDay ? " selected" : "") +
+        PROGRAMS["summer-2026"].days.map(p => '<option value="' + p.d + '"' + (p.d === S.anchorDay ? " selected" : "") +
           ">Day " + p.d + " — " + esc(p.title) + "</option>").join("") +
       "</select>" +
       '<span class="help">Everything else is counted forward and backward from here. Changing this re-labels past sessions, so set it once.</span></label>' +
@@ -1112,6 +1379,12 @@ function openSetup(){
     '<div class="fld"><span class="lbl">Danger</span>' +
       '<button class="sub" id="wipe" style="width:100%;color:var(--red);border-color:var(--red)">Erase all data</button></div>');
 
+  document.querySelectorAll("[data-block]").forEach(inp => inp.addEventListener("change", e => {
+    const b = blocks()[+e.target.dataset.block];
+    if(!b || !e.target.value) return;
+    S.blocks = blocks().map(x => x === b ? Object.assign({}, x, { start:e.target.value }) : x);
+    save(); render();
+  }));
   document.getElementById("anchorDate").addEventListener("change", e => {
     S.anchorDate = e.target.value || isoToday(); save(); render();
   });
@@ -1163,15 +1436,18 @@ function csvCell(v){
   return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function buildCSV(){
-  const head = ["date","weekday","cycle","cycle_day","day_title","exercise","is_main_lift",
+  /* cycle / cycle_day: for a weekly program these are the block week and
+     the weekday (Mon = 1), so the columns sort the same way either way. */
+  const head = ["date","weekday","program","cycle","cycle_day","day_title","exercise","is_main_lift",
                 "set","weight","unit","reps","est_1rm","notes"];
   const out = [head.join(",")];
 
   Object.keys(S.sessions).sort().forEach(date => {
     const s  = S.sessions[date];
-    const dn = dayNumOf(date);
-    const def = dayDef(dn);
-    const base = [date, DOW[parseISO(date).getDay()], cycleOf(date), dn, def.title];
+    const prog = programFor(date);
+    const weekly = prog.kind === "weekly";
+    const base = [date, DOW[parseISO(date).getDay()], prog.name,
+                  weekly ? weekOf(date) : cycleOf(date), slotOf(date), dayDefFor(date).title];
     const notes = s.notes || "";
     let wrote = false;
 
@@ -1196,9 +1472,8 @@ function buildCSV(){
   return out.join("\r\n");
 }
 function exercisesForDate(dateStr){
-  const def = dayDef(dayNumOf(dateStr));
   const s = S.sessions[dateStr] || {};
-  const names = def.ex.map(e => e.name);
+  const names = exercisesFor(dateStr).map(e => e.name);
   Object.keys(s.ex || {}).forEach(n => { if(!names.includes(n)) names.push(n); });
   return names;
 }
@@ -1335,7 +1610,7 @@ document.addEventListener("keydown", e => {
       '<rect x="56" y="196" width="52" height="120" rx="14" fill="#E7EBF1"/>' +
       '<rect x="404" y="196" width="52" height="120" rx="14" fill="#E7EBF1"/></svg>');
     const mf = {
-      name:"Mesocycle — 14-Day Log", short_name:"Mesocycle",
+      name:"Mesocycle — Training Log", short_name:"Mesocycle",
       display:"standalone", orientation:"portrait",
       background_color:"#0D1014", theme_color:"#0D1014",
       start_url:location.href.split("#")[0],

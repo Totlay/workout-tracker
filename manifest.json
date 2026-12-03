@@ -1,7 +1,7 @@
 {
-  "name": "Mesocycle — 14-Day Log",
+  "name": "Mesocycle — Training Log",
   "short_name": "Mesocycle",
-  "description": "14-day microcycle training log with PR tracking and CSV export.",
+  "description": "Training log for multiple programs with PR tracking and CSV export.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
