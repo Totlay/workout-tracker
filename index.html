@@ -156,6 +156,28 @@ html,body{height:100%;overflow:hidden}
 .jbody{min-height:220px}
 .load{font-family:var(--mono);font-size:12px;color:var(--dim);margin-top:6px}
 
+/* ── Claude output ──────────────────────────────────────────── */
+.aibox{margin:2px 0 14px;display:flex;flex-direction:column;gap:8px}
+.sub.key{border-color:var(--accent);color:var(--accent)}
+.sub[disabled]{opacity:.45;pointer-events:none}
+.aierr{font-size:12.5px;color:var(--red);line-height:1.45}
+.aierr:empty{display:none}
+.aiout{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.5}
+.aiout ul{margin:3px 0 0;padding-left:18px}
+.aiout li{margin:2px 0}
+.aiout p{margin:0}
+.aisum{color:var(--ink);margin-bottom:6px!important}
+.aisec{margin-top:8px}
+.aisec .lbl{margin-bottom:0}
+.aimeta{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:8px!important}
+.aidrill{color:var(--dim);font-size:12.5px}
+.review{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.revcard summary{font-family:var(--disp);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:6px 2px;cursor:pointer}
+.chip.static{height:auto;padding:2px 7px;font-size:10.5px;border-radius:6px;pointer-events:none}
+.jpos{display:flex;flex-wrap:wrap;gap:4px}
+.jnext{font-size:12.5px;color:var(--accent)}
+.poscount .chips{gap:4px}
+
 /* tap a record to open the session it was set in */
 button.prcell{text-align:left;font:inherit;border-radius:0}
 button.prcell:not([disabled]):active{background:var(--surface-2)}
@@ -548,6 +570,7 @@ textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)
   </div></div>
   <div class="wrap">
     <button class="big-btn" data-act="jnew" style="margin-top:16px">+ New entry</button>
+    <div class="review" id="review"></div>
     <div class="feed" id="feed"></div>
   </div>
 </section>
@@ -760,7 +783,7 @@ let readOnly   = false;   /* stored data is NEWER than this build — refuse to 
    To ship either: bump SCHEMA, add the migration under the version
    it upgrades FROM, and never delete an old one. A phone can sit on
    a cached build for months and arrive needing the whole chain. */
-const SCHEMA = 3;
+const SCHEMA = 4;
 
 const MIGRATIONS = {
   /* 1 → 2: multiple programs. Every session logged so far was the 14-day
@@ -776,8 +799,14 @@ const MIGRATIONS = {
   2: s => {
     if(!Array.isArray(s.journal)) s.journal = [];
     return s;
-  }
-  /* e.g. 3: s => { renameExercise(s, "Cable Curls", "Incline Cable Curls"); return s; } */
+  },
+  /* 3 → 4: saved game reviews. Additive; an entry's `ai` field is optional
+     and needs no migration. */
+  3: s => {
+    if(!Array.isArray(s.reviews)) s.reviews = [];
+    return s;
+  },
+  /* e.g. 4: s => { renameExercise(s, "Cable Curls", "Incline Cable Curls"); return s; } */
 };
 
 /* Fold one exercise's history into another, merging rather than
@@ -802,7 +831,7 @@ function defaultBlocks(){
   return [ { program:FIRST_PROGRAM, start:null }, { program:"liftbjj-1", start:LIFTBJJ_START } ];
 }
 function blankState(){
-  return { version:SCHEMA, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{}, blocks:defaultBlocks(), journal:[] };
+  return { version:SCHEMA, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{}, blocks:defaultBlocks(), journal:[], reviews:[] };
 }
 
 /* Unparseable data is quarantined, never overwritten — a bad parse is
@@ -1388,6 +1417,19 @@ document.addEventListener("click", e => {
       break;
     }
     case "jopen":   openEntry(btn.dataset.id); break;
+    case "jreview": {
+      if(btn.disabled) break;
+      btn.disabled = true; btn.textContent = "Reviewing… (up to a minute)";
+      const errBox = document.getElementById("jreverr");
+      if(errBox) errBox.textContent = "";
+      runReview().then(() => { renderReviewBox(); pulse("Review ready"); })
+        .catch(err => {
+          renderReviewBox();
+          const box = document.getElementById("jreverr");
+          if(box) box.textContent = err.kind === "few" ? "Write at least two entries in the last six weeks first." : aiErrorText(err);
+        });
+      break;
+    }
     case "gopr": {
       const ex = name || btn.dataset.ex;
       const rec = ex && prFor(ex)[btn.dataset.kind];
@@ -1546,6 +1588,7 @@ function openEntry(id){
     '<label class="fld"><span class="lbl">What we drilled · how it felt · what to fix</span>' +
       '<textarea class="jbody" id="jtext" placeholder="Just ramble — dictate with the mic key on the ride home. Positions, what worked, what got you, questions for next time…">' +
       esc(e.text || "") + "</textarea></label>" +
+    '<div id="jaiwrap">' + aiBlockHTML(e) + "</div>" +
     '<div class="subacts">' +
       '<button class="sub" data-act="closemodal" style="background:var(--accent);border-color:var(--accent);color:var(--on-accent)">Done</button>' +
       '<button class="sub" id="jdel" style="color:var(--red);border-color:var(--red)">Delete</button>' +
@@ -1575,7 +1618,26 @@ function openEntry(id){
     document.querySelectorAll("#jrpe .chip").forEach(c => c.classList.toggle("on", +c.dataset.jrpe === num(e.rpe)));
     showLoad(); touch();
   });
-  document.getElementById("jtext").addEventListener("input", ev => { e.text = ev.target.value; touch(); });
+  const drawAi = () => { const w = document.getElementById("jaiwrap"); if(w && openEntryId === e.id) w.innerHTML = aiBlockHTML(e); };
+  document.getElementById("jtext").addEventListener("input", ev => {
+    const had = !!(e.text || "").trim(), wasStale = entryAiStale(e);
+    e.text = ev.target.value; touch();
+    if(had !== !!(e.text || "").trim() || wasStale !== entryAiStale(e)) drawAi();
+  });
+  document.getElementById("jaiwrap").addEventListener("click", async ev => {
+    const b = ev.target.closest("#jai");
+    if(!b || b.disabled) return;
+    b.disabled = true; b.textContent = "Structuring…";
+    document.getElementById("jaierr").textContent = "";
+    try{
+      await structureEntry(e);
+      drawAi(); renderFeed(); pulse("Structured");
+    }catch(err){
+      drawAi();
+      const box = document.getElementById("jaierr");
+      if(box && openEntryId === e.id) box.textContent = aiErrorText(err);
+    }
+  });
   document.getElementById("jdel").onclick = () => {
     if(!entryEmpty(e) && !confirm("Delete this journal entry?")) return;
     S.journal = journal().filter(x => x.id !== e.id);
@@ -1612,6 +1674,7 @@ function renderFeed(){
     "This week: " + wk.length + " session" + (wk.length === 1 ? "" : "s") + " · " + mins + " min · " + load + " AU" +
     "  ·  All time: " + list.length;
 
+  renderReviewBox();
   if(!list.length){
     feed.innerHTML = '<p class="empty">No mat sessions yet. Tap <b>+ New entry</b> after class.</p>';
     return;
@@ -1631,9 +1694,20 @@ function renderFeed(){
       '<div class="jhead"><span class="jtype">' + esc(e.type || "Mat") + "</span>" +
         (meta ? '<span class="jmeta">' + esc(meta) + "</span>" : "") + "</div>" +
       '<div class="jtext' + (txt ? "" : " empty") + '">' + (txt ? esc(txt) : "No notes yet") + "</div>" +
+      jcardAiHTML(e) +
     "</button>";
   });
   feed.innerHTML = html;
+}
+
+/* Structured entries show their positions and the first next-focus. */
+function jcardAiHTML(e){
+  if(!e.ai || !e.ai.data) return "";
+  const d = e.ai.data;
+  const pos = [...new Set([...(d.techniques || []), ...(d.worked || []), ...(d.problems || [])].map(x => x.position).filter(Boolean))];
+  return (pos.length ? '<div class="jpos">' + pos.map(p => '<span class="chip static">' + esc(p) + "</span>").join("") + "</div>" : "") +
+    (d.next_focus && d.next_focus[0] ? '<div class="jnext">Next: ' + esc(d.next_focus[0]) + "</div>" : "") +
+    (entryAiStale(e) ? '<div class="jnext" style="color:var(--gold)">Text changed since structuring</div>' : "");
 }
 
 /* Journal edits only need the strip's dots refreshed, not the whole day
@@ -1665,6 +1739,289 @@ function jumpTo(dateStr, exName, setIdx){
     setTimeout(() => row.classList.remove("flash"), 2600);
   }
   pulse(fmtShort(dateStr));
+}
+
+/* ═══════════════════════════════════════════════════════════
+   CLAUDE — journal structuring and game review
+   Runs entirely in the browser with your own API key: the key lives
+   in its own localStorage slot (never in S, so never in a backup or
+   an export) and requests go straight from this page to Anthropic.
+   The SDK is vendored (vendor/anthropic-sdk.js) and loaded only the
+   first time you press a Claude button.
+   ═══════════════════════════════════════════════════════════ */
+const AI_MODEL  = "claude-opus-5-5";
+const KEY_STORE = "mesocycle.apikey";
+
+function apiKey(){ try{ return localStorage.getItem(KEY_STORE) || ""; }catch(_){ return ""; } }
+function setApiKey(k){
+  try{ k ? localStorage.setItem(KEY_STORE, k) : localStorage.removeItem(KEY_STORE); return true; }
+  catch(_){ return false; }
+}
+
+let sdkPromise = null;
+function loadSDK(){
+  const ready = () => window.AnthropicSDK && (window.AnthropicSDK.default || window.AnthropicSDK);
+  if(ready()) return Promise.resolve(ready());
+  if(!sdkPromise) sdkPromise = new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "vendor/anthropic-sdk.js";
+    s.onload  = () => ready() ? resolve(ready()) : reject(Object.assign(new Error("sdk"), { kind:"sdk" }));
+    s.onerror = () => { sdkPromise = null; reject(Object.assign(new Error("sdk"), { kind:"sdk" })); };
+    document.head.appendChild(s);
+  });
+  return sdkPromise;
+}
+
+/* One structured-output request. Opus 5.5 always thinks; effort sets how
+   hard. Server-side fallbacks are on so a false-positive safety decline
+   (grappling talk is full of chokes and breaks) is retried on another
+   model instead of failing. */
+async function callClaude({ system, user, schema, effort }){
+  const key = apiKey();
+  if(!key) throw Object.assign(new Error("no key"), { kind:"nokey" });
+  const Anthropic = await loadSDK();
+  const client = new Anthropic({ apiKey:key, dangerouslyAllowBrowser:true, maxRetries:2 });
+  let res;
+  try{
+    res = await client.beta.messages.create({
+      model: AI_MODEL,
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort, format: { type:"json_schema", schema } },
+      system,
+      messages: [{ role:"user", content:user }]
+    });
+  }catch(err){
+    throw Object.assign(err, { kind: aiErrorKind(err, Anthropic) });
+  }
+  if(res.stop_reason === "refusal")    throw Object.assign(new Error("refusal"), { kind:"refusal" });
+  if(res.stop_reason === "max_tokens") throw Object.assign(new Error("truncated"), { kind:"truncated" });
+  const text = res.content.filter(b => b.type === "text").map(b => b.text).join("");
+  let data;
+  try{ data = JSON.parse(text); }
+  catch(_){ throw Object.assign(new Error("parse"), { kind:"parse" }); }
+  return { data, model: res.model };
+}
+
+/* Most specific first — the subclasses all extend APIError. */
+function aiErrorKind(err, A){
+  if(A.AuthenticationError   && err instanceof A.AuthenticationError)   return "auth";
+  if(A.PermissionDeniedError && err instanceof A.PermissionDeniedError) return "perm";
+  if(A.RateLimitError        && err instanceof A.RateLimitError)        return "rate";
+  if(A.BadRequestError       && err instanceof A.BadRequestError)       return "bad";
+  if(A.InternalServerError   && err instanceof A.InternalServerError)   return "server";
+  if(A.APIConnectionError    && err instanceof A.APIConnectionError)    return "offline";
+  if(A.APIError              && err instanceof A.APIError)              return "api";
+  return "unknown";
+}
+function aiErrorText(err){
+  switch(err && err.kind){
+    case "nokey":     return "Add your Anthropic API key in Setup first.";
+    case "sdk":       return "Couldn't load the Claude library — are you offline?";
+    case "offline":   return "No connection to Anthropic — try again when you're online.";
+    case "auth":      return "The API key was rejected. Check it in Setup.";
+    case "perm":      return "This key isn't allowed to use " + AI_MODEL + ".";
+    case "rate":      return "Rate limited — wait a minute and try again.";
+    case "server":    return "Anthropic is overloaded right now — try again shortly.";
+    case "bad":       return "Request rejected: " + ((err && err.message) || "").slice(0, 160);
+    case "refusal":   return "Claude declined to process this entry.";
+    case "truncated": return "The answer was cut off — try again.";
+    case "parse":     return "Got an unreadable answer — try again.";
+    default:          return "Something went wrong: " + ((err && err.message) || "unknown error").slice(0, 160);
+  }
+}
+
+/* Fixed vocabulary so positions can be counted across entries. */
+const POSITIONS = ["Standing / takedowns", "Front headlock", "Closed guard", "Half guard", "Butterfly guard",
+  "Open guard", "Leg entanglements", "Side control", "Mount", "Back", "North-south", "Turtle",
+  "Knee on belly", "Scramble", "Other"];
+const ROLES = ["top", "bottom", "neutral"];
+
+const OBS = { type:"object", additionalProperties:false, required:["position", "role", "detail"],
+  properties:{ position:{ type:"string", enum:POSITIONS }, role:{ type:"string", enum:ROLES }, detail:{ type:"string" } } };
+
+const ENTRY_SCHEMA = {
+  type:"object", additionalProperties:false,
+  required:["summary", "topic", "techniques", "worked", "problems", "takeaways", "next_focus", "questions"],
+  properties:{
+    summary:   { type:"string", description:"One or two sentences: what the session was and how it went." },
+    topic:     { type:"string", description:"What the class taught or drilled; empty string if not mentioned." },
+    techniques:{ type:"array", items:{ type:"object", additionalProperties:false,
+      required:["name", "position", "role", "phase", "note"],
+      properties:{
+        name:    { type:"string", description:"Common English name, e.g. 'Knee cut pass'." },
+        position:{ type:"string", enum:POSITIONS },
+        role:    { type:"string", enum:ROLES },
+        phase:   { type:"string", enum:["drilled", "sparring", "instruction"] },
+        note:    { type:"string", description:"Detail in the athlete's own words; empty string if none." } } } },
+    worked:    { type:"array", items:OBS, description:"Things that went well." },
+    problems:  { type:"array", items:OBS, description:"Where the athlete got stuck, caught or beaten." },
+    takeaways: { type:"array", items:{ type:"string" } },
+    next_focus:{ type:"array", items:{ type:"string" }, description:"At most 3 concrete, drillable focuses." },
+    questions: { type:"array", items:{ type:"string" }, description:"Open questions to ask a coach or research." }
+  }
+};
+
+const ENTRY_SYSTEM =
+  "You turn a grappler's raw post-training journal entry into a structured record. Entries are typed or " +
+  "dictated quickly after class, so they ramble, misspell technique names and jump around.\n\n" +
+  "Use only what the entry says. Never invent techniques, outcomes, feelings or advice the entry does not " +
+  "support; when something is not mentioned, return an empty list or empty string. Normalise technique " +
+  "names to their common English names, keeping the athlete's own wording in `note` when it carries " +
+  "meaning. Pick the closest position from the list; use \"Other\" only when none fits. Write takeaways and " +
+  "next focus in second person, briefly, and derive next focus only from problems in this entry (at most 3).";
+
+const REVIEW_SCHEMA = {
+  type:"object", additionalProperties:false,
+  required:["overview", "strengths", "recurring_problems", "focus", "questions_for_coach"],
+  properties:{
+    overview:{ type:"string", description:"Three to five sentences on how the athlete's game is trending." },
+    strengths:{ type:"array", items:OBS },
+    recurring_problems:{ type:"array", items:{ type:"object", additionalProperties:false,
+      required:["position", "role", "problem", "sessions", "dates"],
+      properties:{ position:{ type:"string", enum:POSITIONS }, role:{ type:"string", enum:ROLES },
+                   problem:{ type:"string" }, sessions:{ type:"integer", description:"How many entries show it." },
+                   dates:{ type:"array", items:{ type:"string" } } } } },
+    focus:{ type:"array", description:"One to three priorities for the coming weeks, most important first.",
+      items:{ type:"object", additionalProperties:false, required:["title", "why", "drills"],
+        properties:{ title:{ type:"string" }, why:{ type:"string" }, drills:{ type:"array", items:{ type:"string" } } } } },
+    questions_for_coach:{ type:"array", items:{ type:"string" } }
+  }
+};
+
+const REVIEW_SYSTEM =
+  "You are reviewing a grappler's training journal across several weeks to help them develop their game. " +
+  "Each entry has the raw text they wrote and, when available, a structured extraction of it.\n\n" +
+  "Find patterns that repeat across sessions: positions where they keep getting stuck or caught, what keeps " +
+  "working, and positions they rarely reach. Base every claim on the entries and cite the dates it rests on; " +
+  "count a recurring problem only when it shows up in two or more entries. Then give one to three priorities " +
+  "for the coming weeks, each with concrete drills. Be direct and specific, like a good coach — no generic advice.";
+
+function hashText(s){
+  let h = 5381;
+  for(let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+function entryAiStale(e){ return !!(e.ai && e.ai.src !== hashText(e.text || "")); }
+
+async function structureEntry(e){
+  const meta = [e.type, num(e.min) !== null ? e.min + " min" : null, num(e.rpe) !== null ? "session RPE " + e.rpe : null, e.date]
+    .filter(Boolean).join(" · ");
+  const { data, model } = await callClaude({
+    system: ENTRY_SYSTEM, schema: ENTRY_SCHEMA, effort: "medium",
+    user: "Session: " + meta + "\n\nJournal entry:\n" + (e.text || "").trim()
+  });
+  e.ai = { at: new Date().toISOString(), model, src: hashText(e.text || ""), data };
+  save(true);
+  return e.ai;
+}
+
+/* The last six weeks, or the 40 most recent entries if fewer weeks. */
+function reviewWindow(){
+  const from = addDays(isoToday(), -42);
+  return journal().filter(e => (e.text || "").trim())
+    .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0)
+    .filter(e => e.date >= from).slice(-40);
+}
+async function runReview(){
+  const list = reviewWindow();
+  if(list.length < 2) throw Object.assign(new Error("few"), { kind:"few" });
+  const payload = list.map(e => ({
+    date: e.date, class: e.type, minutes: num(e.min), session_rpe: num(e.rpe),
+    text: (e.text || "").trim(),
+    structured: e.ai && !entryAiStale(e) ? e.ai.data : null
+  }));
+  const { data, model } = await callClaude({
+    system: REVIEW_SYSTEM, schema: REVIEW_SCHEMA, effort: "high",
+    user: "Journal entries, oldest first:\n" + JSON.stringify(payload, null, 1)
+  });
+  const rev = { at: new Date().toISOString(), model, from: list[0].date, to: list[list.length - 1].date, n: list.length, data };
+  if(!Array.isArray(S.reviews)) S.reviews = [];
+  S.reviews.push(rev);
+  S.reviews = S.reviews.slice(-5);
+  save(true);
+  return rev;
+}
+
+/* Counted locally from structured entries — no API call. */
+function positionCounts(days){
+  const from = addDays(isoToday(), -days);
+  const c = {};
+  journal().filter(e => e.date >= from && e.ai && e.ai.data).forEach(e => {
+    const seen = new Set();
+    const d = e.ai.data;
+    [...(d.techniques || []), ...(d.worked || []), ...(d.problems || [])].forEach(x => x.position && seen.add(x.position));
+    seen.forEach(p => { c[p] = (c[p] || 0) + 1; });
+  });
+  return Object.entries(c).sort((a, b) => b[1] - a[1]);
+}
+
+/* ── rendering ─────────────────────────────────────────────── */
+function liHTML(items, fmt){
+  return items && items.length ? "<ul>" + items.map(x => "<li>" + fmt(x) + "</li>").join("") + "</ul>" : "";
+}
+const obsTxt = o => "<b>" + esc(o.position) + (o.role && o.role !== "neutral" ? " (" + esc(o.role) + ")" : "") + ":</b> " + esc(o.detail);
+
+function structuredHTML(ai){
+  const d = ai.data || {};
+  const sec = (title, body) => body ? '<div class="aisec"><span class="lbl">' + title + "</span>" + body + "</div>" : "";
+  return '<div class="aiout">' +
+    (d.summary ? '<p class="aisum">' + esc(d.summary) + "</p>" : "") +
+    sec("Topic", d.topic ? "<p>" + esc(d.topic) + "</p>" : "") +
+    sec("Techniques", liHTML(d.techniques, t => "<b>" + esc(t.name) + "</b> · " + esc(t.position) +
+        (t.role !== "neutral" ? " (" + esc(t.role) + ")" : "") + " · " + esc(t.phase) + (t.note ? " — " + esc(t.note) : ""))) +
+    sec("Worked", liHTML(d.worked, obsTxt)) +
+    sec("Problems", liHTML(d.problems, obsTxt)) +
+    sec("Takeaways", liHTML(d.takeaways, esc)) +
+    sec("Next focus", liHTML(d.next_focus, esc)) +
+    sec("Questions", liHTML(d.questions, esc)) +
+    '<p class="aimeta">Structured ' + fmtShort(ai.at.slice(0, 10)) + " · " + esc(ai.model) + "</p></div>";
+}
+
+function reviewHTML(rev){
+  const d = rev.data || {};
+  const sec = (title, body) => body ? '<div class="aisec"><span class="lbl">' + title + "</span>" + body + "</div>" : "";
+  return '<div class="aiout">' +
+    (d.overview ? '<p class="aisum">' + esc(d.overview) + "</p>" : "") +
+    sec("Focus", liHTML(d.focus, f => "<b>" + esc(f.title) + "</b> — " + esc(f.why) +
+        (f.drills && f.drills.length ? "<br><span class='aidrill'>Drills: " + f.drills.map(esc).join(" · ") + "</span>" : ""))) +
+    sec("Recurring problems", liHTML(d.recurring_problems, p => "<b>" + esc(p.position) +
+        (p.role !== "neutral" ? " (" + esc(p.role) + ")" : "") + ":</b> " + esc(p.problem) +
+        " <span class='aimeta'>×" + p.sessions + (p.dates && p.dates.length ? " · " + p.dates.map(esc).join(", ") : "") + "</span>")) +
+    sec("Strengths", liHTML(d.strengths, obsTxt)) +
+    sec("Ask your coach", liHTML(d.questions_for_coach, esc)) +
+    '<p class="aimeta">' + rev.n + " entries · " + fmtShort(rev.from) + " – " + fmtShort(rev.to) +
+      " · run " + fmtShort(rev.at.slice(0, 10)) + " · " + esc(rev.model) + "</p></div>";
+}
+
+/* The Claude block inside the entry editor. */
+function aiBlockHTML(e){
+  if(!apiKey()){
+    return '<div class="aibox"><button class="sub" data-act="setup">Add a Claude API key in Setup to structure entries</button></div>';
+  }
+  const stale = entryAiStale(e);
+  const label = e.ai ? (stale ? "Re-structure (text changed)" : "Re-structure") : "Structure with Claude";
+  return '<div class="aibox">' +
+    '<button class="sub key" id="jai"' + ((e.text || "").trim() ? "" : " disabled") + ">" + label + "</button>" +
+    '<div class="aierr" id="jaierr"></div>' +
+    (e.ai ? (stale ? '<p class="aimeta">The text changed since this was structured.</p>' : "") + structuredHTML(e.ai) : "") +
+  "</div>";
+}
+
+function renderReviewBox(){
+  const box = document.getElementById("review");
+  if(!box) return;
+  const revs = Array.isArray(S.reviews) ? S.reviews : [];
+  const last = revs[revs.length - 1];
+  const pc = positionCounts(30);
+  box.innerHTML =
+    (pc.length ? '<div class="poscount"><span class="lbl">Positions · last 30 days</span><div class="chips">' +
+      pc.map(([p, n]) => '<span class="chip static">' + esc(p) + " ×" + n + "</span>").join("") + "</div></div>" : "") +
+    '<button class="sub" id="jrev" data-act="jreview"' + (apiKey() ? "" : " disabled") + ">" +
+      (last ? "Run game review again" : "Run game review") + "</button>" +
+    '<div class="aierr" id="jreverr">' + (apiKey() ? "" : "Add a Claude API key in Setup to run reviews.") + "</div>" +
+    (last ? '<details class="revcard" open><summary>Game review · ' + fmtShort(last.at.slice(0, 10)) + "</summary>" + reviewHTML(last) + "</details>" : "");
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1734,6 +2091,12 @@ function openSetup(){
       '<button id="ulb" class="' + (S.unit === "lb" ? "on" : "") + '">lb</button>' +
       '<button id="ukg" class="' + (S.unit === "kg" ? "on" : "") + '">kg</button>' +
     "</div><span class='help'>Label only — no conversion is applied to numbers you already entered.</span></div>" +
+    '<div class="fld"><span class="lbl">Claude API key</span>' +
+      '<input type="password" id="akey" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" value="' + esc(apiKey()) + '"' +
+        ' style="width:100%;height:44px;border-radius:9px;border:1px solid var(--line);background:var(--surface);padding:0 10px;font-family:var(--mono);font-size:14px">' +
+      '<div class="subacts" style="margin-top:8px"><button class="sub" id="akeysave">Save key</button><button class="sub" id="akeydel">Remove</button></div>' +
+      '<span class="help">Used for journal structuring and game reviews with ' + AI_MODEL + '. Stored only on this device — ' +
+        'never in backups or exports — and sent only to Anthropic. Each use costs a few cents on your Anthropic account.</span></div>' +
     '<div class="fld"><span class="lbl">Danger</span>' +
       '<button class="sub" id="wipe" style="width:100%;color:var(--red);border-color:var(--red)">Erase all data</button></div>');
 
@@ -1749,6 +2112,15 @@ function openSetup(){
   document.getElementById("anchorDay").addEventListener("change", e => {
     S.anchorDay = +e.target.value; save(); render();
   });
+  document.getElementById("akeysave").onclick = () => {
+    const k = document.getElementById("akey").value.trim();
+    if(k && !/^sk-ant-/.test(k) && !confirm("That doesn't look like an Anthropic key (they start with sk-ant-). Save anyway?")) return;
+    pulse(setApiKey(k) ? (k ? "Key saved" : "Key removed") : "Couldn't save key");
+    renderFeed();
+  };
+  document.getElementById("akeydel").onclick = () => {
+    setApiKey(""); document.getElementById("akey").value = ""; pulse("Key removed"); renderFeed();
+  };
   document.getElementById("ulb").onclick = () => { S.unit = "lb"; save(); render(); openSetup(); };
   document.getElementById("ukg").onclick = () => { S.unit = "kg"; save(); render(); openSetup(); };
   document.getElementById("wipe").onclick = () => {
