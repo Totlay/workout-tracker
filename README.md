@@ -67,6 +67,27 @@ variant keeps its own PRs. Switching moves any sets already typed that day.
 Exercise names are shared across programs wherever it is the same lift
 (`Pullups`, `Squat`, `Bench Press`, …), so PRs and history carry across.
 
+## Readiness inputs (schema 5)
+
+Small, optional inputs the analysis needs. Anything skipped reaches the
+analysis as unknown rather than guessed.
+
+| Input | Where | Stored |
+| --- | --- | --- |
+| Morning bodyweight, with 7-day average | Bar at the top of every Lift day | `S.bw[date]` |
+| RPE per set | Third field in each set row | `set.rpe` |
+| Form broke on a set | Tap the set number on squat cards (`form:true`) | `set.clean = false` |
+| Single-leg | Toggle on hip and calf machine cards (`uni:true`) | `session.uni[exercise]` |
+| Session start time | Stamped automatically on the first set logged *today* (never for back-filled days) | `session.t` |
+| Logged as another day | Program chip → "Log … as": a moved session takes that day's targets and "last" | `session.slot` (weekly programs) |
+| Weekly check-in | Card on Sunday (Monday catch-up): sleep, protein, stress, worst warm-up pain for elbow, shoulder and lower back | `S.checkins[monday]` |
+| Mid-week pain | **Note pain** button; pre-fills Sunday's card | `S.checkins[monday]` + `pain_log` |
+| Change log | Auto (day moved, program override, block start) plus **Log change** | `S.changelog[]` |
+| BJJ class start | Time field in a journal entry, pre-filled from the program (`matTime`) | `entry.start` |
+
+The CSV gains `rpe, clean, single_leg, bodyweight` at the **end**, so older
+imports keep their column positions.
+
 ## Tabs
 
 Three pages in a horizontal scroll-snap strip: **Lift · BJJ · Analysis**.

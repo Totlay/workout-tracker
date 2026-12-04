@@ -5,7 +5,7 @@
 
    Bump VERSION whenever a shipped file changes: it names a fresh cache,
    and the old one is deleted on activate. */
-const VERSION = "mesocycle-v9";
+const VERSION = "mesocycle-v10";
 const SHELL = [
   "./",
   "./index.html",

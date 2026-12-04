@@ -360,13 +360,31 @@ h1{flex:1;min-width:0}
 /* minmax(0,…) is load-bearing: a bare 1fr floors at the input's intrinsic
    width and blows the column past the viewport on a phone. */
 .rowhd{
-  display:grid;grid-template-columns:18px minmax(0,1fr) 14px minmax(0,1fr) 5.2rem;gap:6px;align-items:center;
+  display:grid;grid-template-columns:18px minmax(0,1fr) 14px minmax(0,1fr) 2.9rem 4.6rem;gap:6px;align-items:center;
   font-family:var(--disp);font-size:10px;letter-spacing:.14em;text-transform:uppercase;
   color:var(--faint);padding-bottom:1px;
 }
 .rowhd span:nth-child(2),.rowhd span:nth-child(4){padding-left:2px}
 .rowhd span:last-child{text-align:right}
-.row{display:grid;grid-template-columns:18px minmax(0,1fr) 14px minmax(0,1fr) 5.2rem;gap:6px;align-items:center}
+.row{display:grid;grid-template-columns:18px minmax(0,1fr) 14px minmax(0,1fr) 2.9rem 4.6rem;gap:6px;align-items:center}
+.n.rpe{font-size:14px;padding:0 2px}
+button.idx{border-radius:5px;padding:4px 0}
+button.idx.unclean{color:var(--red);text-decoration:line-through;background:var(--gold-soft)}
+.bwbar{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line-soft);border-radius:10px;padding:7px 10px}
+.bwbar label{font-family:var(--disp);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.bwin{width:4.6rem;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--sunk);text-align:center;font-family:var(--mono);font-size:15px}
+.bwin:focus{outline:none;border-color:var(--accent);background:var(--surface)}
+.bwunit{font-family:var(--mono);font-size:12px;color:var(--faint)}
+.bwavg{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.ci{background:var(--surface);border:1px solid var(--accent);border-radius:12px;padding:10px 12px 12px;box-shadow:var(--shadow)}
+.cihead{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+.cihead b{font-family:var(--disp);font-size:15px;letter-spacing:.06em;text-transform:uppercase}
+.cihead span{font-family:var(--mono);font-size:11px;color:var(--faint)}
+.cirow{margin-top:7px}
+.cirow .lbl{margin-bottom:4px}
+.cirow .chip{height:32px;padding:0 10px}
+.cllist{margin:4px 0 0;padding-left:16px;font-size:13px}
+.fld input[type=time]{width:100%;height:44px;border-radius:9px;border:1px solid var(--line);background:var(--surface);padding:0 10px;font-family:var(--mono);font-size:15px}
 .idx{
   font-family:var(--mono);font-size:12px;color:var(--faint);text-align:center;
   font-variant-numeric:tabular-nums;
@@ -561,6 +579,8 @@ textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)
       <button class="sub" data-act="today">Jump to Today</button>
       <button class="sub" data-act="backup">Backup JSON</button>
       <button class="sub" data-act="setup">Setup</button>
+      <button class="sub" data-act="pain">Note pain</button>
+      <button class="sub" data-act="changelog">Log change</button>
     </div>
   </div>
 
@@ -700,14 +720,14 @@ const BACK_EXT = [
 ];
 const SS = " · SS";
 const LOWER_ACC = [
-  {name:"Hip Abductor",    sets:3, target:"3 × 10–15" + SS, note:"0–1 RIR, 1 s peak squeeze."},
-  {name:"Hip Adductor",    sets:2, target:"2 × 10–15" + SS, note:"0–1 RIR, 1 s stretch pause."},
-  {name:"Calf Raise",      sets:3, target:"2–3 × 10–15" + SS, note:"1 s pause at the bottom. Drop to 2 if drained."},
+  {name:"Hip Abductor",    uni:true, sets:3, target:"3 × 10–15" + SS, note:"0–1 RIR, 1 s peak squeeze."},
+  {name:"Hip Adductor",    uni:true, sets:2, target:"2 × 10–15" + SS, note:"0–1 RIR, 1 s stretch pause."},
+  {name:"Calf Raise",      uni:true, sets:3, target:"2–3 × 10–15" + SS, note:"1 s pause at the bottom. Drop to 2 if drained."},
   {name:"Cable Ab Crunch", sets:3, target:"2–3 × 8–12" + SS, note:"Drop to 2 if drained."}
 ];
 
 const LIFTBJJ_1 = [
-  { d:1, title:"BJJ · No-Gi 17:30", mat:true, matType:"No-Gi", ex:[] },
+  { d:1, title:"BJJ · No-Gi 17:30", mat:true, matType:"No-Gi", matTime:"17:30", ex:[] },
   { d:2, title:"Upper 1 · Pull-up Vol + Bench Vol", ex:[
       {name:"Pullups",     main:true, sets:3, target:"3 × 6–8 (ramp to 4)",
        note:"RPE 7.5–8. +1.25 kg when all sets hit 8 cleanly. " + BW_HINT},
@@ -717,8 +737,8 @@ const LIFTBJJ_1 = [
       {name:"Tricep Pushdowns", sets:3, target:"3 × 10–15", note:"0–1 RIR."},
       {name:"Lateral Raises",   sets:3, target:"3 × 10–15", note:"0–1 RIR."}
   ]},
-  { d:3, title:"Lower 1 · Heavy Squat", matType:"Gi", ex:[
-      {name:"Squat", main:true, sets:4, target:"4 × 5",
+  { d:3, title:"Lower 1 · Heavy Squat", matType:"Gi", matTime:"17:30", ex:[
+      {name:"Squat", main:true, form:true, sets:4, target:"4 × 5",
        note:"RPE 7–7.5. +2.5 kg when all sets are clean, linear toward ~100 kg."},
       {name:"Hamstring Curls", sets:3, target:"3 × 8–12", note:"Seated. 0–1 RIR."},
       {slot:"backext", alts:BACK_EXT, sets:3, target:"3 × 10–15",
@@ -735,7 +755,7 @@ const LIFTBJJ_1 = [
       {name:"Lateral Raises",     sets:3, target:"3 × 10–15", note:"0–1 RIR."}
   ]},
   { d:5, title:"Lower 2 · Volume Squat + Lower Back", ex:[
-      {name:"Squat", main:true, sets:4, target:"4 × 7–8",
+      {name:"Squat", main:true, form:true, sets:4, target:"4 × 7–8",
        note:"RPE 7–7.5, about 80–85% of Wednesday's load."},
       {slot:"backext", alts:BACK_EXT, pick:"Lumbar Extension", sets:3, target:"3 × 8–12",
        note:"RPE 8, always after squats. Lumbar: pelvis locked, curl and uncurl the spine. Hip hinge: low pad, glute lockout."},
@@ -750,7 +770,7 @@ const LIFTBJJ_1 = [
       {name:"Preacher Curl",      sets:3, target:"2–3 × 8–12",  note:"0–1 RIR, full stretch."},
       {name:"Lateral Raises",     sets:3, target:"2–3 × 10–15", note:"0–1 RIR."}
   ]},
-  { d:7, title:"Open Mat 12:00", mat:true, matType:"Open Mat", ex:[] }
+  { d:7, title:"Open Mat 12:00", mat:true, matType:"Open Mat", matTime:"12:00", ex:[] }
 ];
 
 const PROGRAMS = {
@@ -788,7 +808,7 @@ let readOnly   = false;   /* stored data is NEWER than this build — refuse to 
    To ship either: bump SCHEMA, add the migration under the version
    it upgrades FROM, and never delete an old one. A phone can sit on
    a cached build for months and arrive needing the whole chain. */
-const SCHEMA = 4;
+const SCHEMA = 5;
 
 const MIGRATIONS = {
   /* 1 → 2: multiple programs. Every session logged so far was the 14-day
@@ -811,7 +831,16 @@ const MIGRATIONS = {
     if(!Array.isArray(s.reviews)) s.reviews = [];
     return s;
   },
-  /* e.g. 4: s => { renameExercise(s, "Cable Curls", "Incline Cable Curls"); return s; } */
+  /* 4 → 5: bodyweight, weekly check-ins and the change log. Additive.
+     Per-set rpe/clean and per-session t/uni/slot are optional fields
+     that need no migration. */
+  4: s => {
+    if(!s.bw || typeof s.bw !== "object") s.bw = {};
+    if(!s.checkins || typeof s.checkins !== "object") s.checkins = {};
+    if(!Array.isArray(s.changelog)) s.changelog = [];
+    return s;
+  }
+  /* e.g. 5: s => { renameExercise(s, "Cable Curls", "Incline Cable Curls"); return s; } */
 };
 
 /* Fold one exercise's history into another, merging rather than
@@ -836,7 +865,7 @@ function defaultBlocks(){
   return [ { program:FIRST_PROGRAM, start:null }, { program:"liftbjj-1", start:LIFTBJJ_START } ];
 }
 function blankState(){
-  return { version:SCHEMA, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{}, blocks:defaultBlocks(), journal:[], reviews:[] };
+  return { version:SCHEMA, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{}, blocks:defaultBlocks(), journal:[], reviews:[], bw:{}, checkins:{}, changelog:[] };
 }
 
 /* Unparseable data is quarantined, never overwritten — a bad parse is
@@ -988,16 +1017,19 @@ function weekOf(dateStr){
 /* Slot = position inside the program: cycle day 1–14, or weekday 1–7.
    The "last session" comparison is slot-to-slot. */
 function slotOf(dateStr){
-  return programFor(dateStr).kind === "weekly" ? isoDow(dateStr) : dayNumOf(dateStr);
+  if(programFor(dateStr).kind !== "weekly") return dayNumOf(dateStr);
+  /* A session moved to another day ("log as Tue") keeps that slot. */
+  const s = S.sessions[dateStr];
+  return s && s.slot >= 1 && s.slot <= 7 ? s.slot : isoDow(dateStr);
 }
 function dayDefFor(dateStr){ return programFor(dateStr).days[slotOf(dateStr) - 1]; }
 function slotLabel(dateStr){
   return programFor(dateStr).kind === "weekly" ? DOW[parseISO(dateStr).getDay()].slice(0,3) : "D" + dayNumOf(dateStr);
 }
 function posLabel(dateStr){
-  return programFor(dateStr).kind === "weekly"
-    ? "W" + weekOf(dateStr)
-    : "D" + dayNumOf(dateStr) + " · C" + cycleOf(dateStr);
+  if(programFor(dateStr).kind !== "weekly") return "D" + dayNumOf(dateStr) + " · C" + cycleOf(dateStr);
+  const moved = slotOf(dateStr) !== isoDow(dateStr);
+  return "W" + weekOf(dateStr) + (moved ? " · as " + DOW[slotOf(dateStr) % 7].slice(0, 3) : "");
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1215,21 +1247,22 @@ function render(){
 
   /* body */
   const day = document.getElementById("day");
+  const head = (view === isoToday() ? checkinHTML(view) : "") + bwHTML();
   if(def.rest){
-    day.innerHTML =
+    day.innerHTML = head +
       '<div class="restcard"><div class="big">Rest</div>' +
       '<p>Nothing programmed. Eat, sleep, come back tomorrow.</p></div>' +
       notesHTML();
   }else if(def.mat){
     /* Mat day: no lifting programmed, but anything added still logs. */
-    day.innerHTML =
+    day.innerHTML = head +
       '<div class="restcard"><div class="big">Mat</div>' +
       '<p>' + esc(def.title) + '. No lifting programmed.</p>' +
       '<button class="big-btn" data-act="jlift" style="margin-top:14px">' +
         (hasMat(view) ? "Open journal (" + entriesOn(view).length + ")" : "Write journal") + "</button></div>" +
       exercisesFor(view).map(exHTML).join("") + addExHTML() + notesHTML();
   }else{
-    day.innerHTML = exercisesFor(view).map(exHTML).join("") + addExHTML() + notesHTML();
+    day.innerHTML = head + exercisesFor(view).map(exHTML).join("") + addExHTML() + notesHTML();
   }
   renderFoot();
   renderFeed();
@@ -1284,10 +1317,13 @@ function exHTML(exDef){
 
     rows +=
       '<div class="row' + (fl.isPR ? " isPR" : fl.isTOP ? " isTOP" : "") + '" data-set="' + i + '">' +
-        '<span class="idx">' + (i+1) + "</span>" +
+        (exDef.form
+          ? '<button class="idx' + (cur.clean === false ? " unclean" : "") + '" data-act="clean" aria-label="Set ' + (i+1) + ': mark form broke">' + (i+1) + "</button>"
+          : '<span class="idx">' + (i+1) + "</span>") +
         '<input class="n" type="text" inputmode="decimal" data-f="w" value="' + esc(w) + '" placeholder="—" aria-label="Set ' + (i+1) + ' weight">' +
         '<span class="mul">×</span>' +
         '<input class="n" type="text" inputmode="numeric" data-f="r" value="' + esc(r) + '" placeholder="—" aria-label="Set ' + (i+1) + ' reps">' +
+        '<input class="n rpe" type="text" inputmode="decimal" data-f="rpe" value="' + esc(cur.rpe ?? "") + '" placeholder="—" aria-label="Set ' + (i+1) + ' RPE">' +
         '<button class="' + prevCls + '" data-act="useprev"' + prevData + '>' + prevTxt + "</button>" +
       "</div>";
   }
@@ -1301,10 +1337,12 @@ function exHTML(exDef){
     (exDef.alts ? '<div class="alts">' + exDef.alts.map(a =>
         '<button class="alt' + (a.name === name ? " on" : "") + '" data-act="alt" data-slot="' + esc(exDef.slot) +
         '" data-name="' + esc(a.name) + '">' + esc(a.label) + "</button>").join("") + "</div>" : "") +
+    (exDef.uni ? '<div class="alts"><button class="alt' + (sessUni(name) ? " on" : "") + '" data-act="uni">Single-leg</button></div>' : "") +
     prCells(pr) +
-    (exDef.note ? '<p class="hint">' + esc(exDef.note) + "</p>" : "") +
+    ((exDef.note || exDef.form) ? '<p class="hint">' + esc((exDef.note || "") +
+      (exDef.form ? (exDef.note ? " " : "") + "Tap a set number if depth or bar path broke." : "")) + "</p>" : "") +
     '<div class="rows">' +
-      '<div class="rowhd"><span></span><span>' + S.unit + "</span><span></span><span>reps</span><span>last</span></div>" +
+      '<div class="rowhd"><span></span><span>' + S.unit + "</span><span></span><span>reps</span><span>rpe</span><span>last</span></div>" +
       rows +
     "</div>" +
     '<div class="exf">' +
@@ -1320,6 +1358,7 @@ function exHTML(exDef){
 }
 
 function dayLabel(){ return slotLabel(view); }
+function sessUni(name){ const s = S.sessions[view]; return !!(s && s.uni && s.uni[name]); }
 
 function addExHTML(){
   return '<button class="sub" data-act="addex" style="height:44px">+ Add exercise</button>';
@@ -1389,6 +1428,15 @@ document.addEventListener("input", e => {
     save(true);
     return;
   }
+  if(t.id === "bw"){
+    const v = t.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
+    if(v !== t.value) t.value = v;
+    if(!S.bw || typeof S.bw !== "object") S.bw = {};
+    if(v === "") delete S.bw[view]; else S.bw[view] = v;
+    const a = document.getElementById("bwavg"); if(a) a.textContent = bwAvgText(view);
+    save(true);
+    return;
+  }
   if(t.classList.contains("n")){
     const clean = t.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
     if(clean !== t.value){ const p = t.selectionStart; t.value = clean; try{ t.setSelectionRange(p-1,p-1); }catch(_){} }
@@ -1397,6 +1445,9 @@ document.addEventListener("input", e => {
     const sets = getSets(view, name, true);
     while(sets.length <= i) sets.push({ w:"", r:"" });
     sets[i][f] = t.value;
+    /* When a session is logged live, remember when it started — the
+       analysis uses it for the lift → BJJ gap. Never for back-filled days. */
+    if(view === isoToday()){ const sess = getSession(view, true); if(!sess.t) sess.t = new Date().toISOString(); }
     refreshLive(name);
     save(true);
   }
@@ -1492,6 +1543,46 @@ document.addEventListener("click", e => {
       save(true); render(); break;
     }
     case "program":    openProgramPicker(); break;
+    case "setslot":    setSlot(+btn.dataset.n); break;
+    case "clean": {
+      const i = +btn.closest(".row").dataset.set, sets = getSets(view, name, true);
+      while(sets.length <= i) sets.push({ w:"", r:"" });
+      if(sets[i].clean === false) delete sets[i].clean; else sets[i].clean = false;
+      btn.classList.toggle("unclean", sets[i].clean === false);
+      save(true); break;
+    }
+    case "uni": {
+      const sess = getSession(view, true);
+      sess.uni = sess.uni || {};
+      if(sess.uni[name]) delete sess.uni[name]; else sess.uni[name] = true;
+      btn.classList.toggle("on", !!sess.uni[name]);
+      save(true); break;
+    }
+    case "ci": {
+      const c = checkin(btn.dataset.wk, true);
+      const v = JSON.parse(btn.dataset.v);
+      c[btn.dataset.k] = c[btn.dataset.k] === v ? undefined : v;
+      if(c[btn.dataset.k] === undefined) delete c[btn.dataset.k];
+      save(true); render(); break;
+    }
+    case "cisave": {
+      const c = checkin(btn.dataset.wk, true);
+      c.done = true; c.at = new Date().toISOString();
+      save(); render(); pulse("Check-in saved"); break;
+    }
+    case "ciskip": {
+      const c = checkin(btn.dataset.wk, true);
+      c.skipped = true; c.at = new Date().toISOString();
+      save(); render(); break;
+    }
+    case "pain":    openPain(); break;
+    case "painset": {
+      const c = checkin(mondayOf(isoToday()), true), k = btn.dataset.k, v = +btn.dataset.v;
+      c[k] = v;
+      c.pain_log = (c.pain_log || []).concat([{ date: isoToday(), joint: k, v }]);
+      save(); openPain(); pulse("Noted"); break;
+    }
+    case "changelog": openChangeLog(); break;
     case "setprogram": setProgram(btn.dataset.id); break;
     case "addex":   addExercise(); break;
     case "setup":   openSetup();   break;
@@ -1511,6 +1602,125 @@ function addExercise(){
   if(!s.extra.includes(clean) && !exercisesFor(view).some(e => e.name === clean)) s.extra.push(clean);
   getSets(view, clean, true);
   save(true); render();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   BODY, READINESS & CHANGES (schema 5)
+   Small inputs the analysis needs, kept cheap to log:
+     S.bw[date]        morning bodyweight
+     S.checkins[mon]   weekly check-in, keyed by the week's Monday
+     S.changelog[]     program changes, auto-logged plus manual
+   Per set (optional): rpe, clean:false. Per session: t (first set
+   logged, stamped automatically for today), uni{ex:true}, slot.
+   ═══════════════════════════════════════════════════════════ */
+function bwAvg(dateStr, days){
+  const v = [];
+  for(let i = 0; i < (days || 7); i++){
+    const x = num((S.bw || {})[addDays(dateStr, -i)]);
+    if(x !== null) v.push(x);
+  }
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+}
+function bwAvgText(dateStr){
+  const a = bwAvg(dateStr, 7);
+  return a === null ? "" : "7-day avg " + fmtNum(Math.round(a * 10) / 10);
+}
+function bwHTML(){
+  const v = (S.bw || {})[view] ?? "";
+  return '<div class="bwbar"><label for="bw">Morning bodyweight</label>' +
+    '<input id="bw" class="bwin" type="text" inputmode="decimal" placeholder="—" value="' + esc(v) + '">' +
+    '<span class="bwunit">' + S.unit + "</span>" +
+    '<span class="bwavg" id="bwavg">' + bwAvgText(view) + "</span></div>";
+}
+
+const PAIN = [["0", 0], ["1", 1], ["2", 2], ["3", 3], ["5", 5], ["7+", 7]];
+const JOINTS = [["elbow", "Elbow"], ["shoulder", "Shoulder"], ["low_back", "Lower back"]];
+const CI_FIELDS = [
+  ["sleep",   "Sleep, hours a night", [["≤5", 5], ["6", 6], ["7", 7], ["8", 8], ["9+", 9]]],
+  ["protein", "Protein target hit",   [["mostly", "mostly"], ["about half", "half"], ["rarely", "rarely"]]],
+  ["stress",  "Life stress",          [1, 2, 3, 4, 5].map(n => [String(n), n])],
+  ...JOINTS.map(([k, l]) => [k, l + " pain in warm-ups (worst)", PAIN])
+];
+/* Sunday asks about the week ending today; Monday catches a missed Sunday. */
+function checkinWeekFor(today){
+  const d = isoDow(today);
+  if(d === 7) return mondayOf(today);
+  if(d === 1) return addDays(mondayOf(today), -7);
+  return null;
+}
+function checkin(week, create){
+  if(!S.checkins || typeof S.checkins !== "object") S.checkins = {};
+  if(!S.checkins[week] && create) S.checkins[week] = {};
+  return S.checkins[week];
+}
+function checkinHTML(today){
+  const wk = checkinWeekFor(today);
+  if(!wk) return "";
+  const c = (S.checkins || {})[wk] || {};
+  if(c.done || c.skipped) return "";
+  return '<div class="ci"><div class="cihead"><b>Weekly check-in</b><span>week of ' + fmtShort(wk) + "</span></div>" +
+    CI_FIELDS.map(([k, label, opts]) =>
+      '<div class="cirow"><span class="lbl">' + label + '</span><div class="chips">' +
+        opts.map(([t, v]) => '<button class="chip' + (c[k] === v ? " on" : "") + '" data-act="ci" data-wk="' + wk +
+          '" data-k="' + k + '" data-v="' + esc(JSON.stringify(v)) + '">' + esc(t) + "</button>").join("") +
+      "</div></div>").join("") +
+    '<div class="subacts" style="margin-top:8px">' +
+      '<button class="sub key" data-act="cisave" data-wk="' + wk + '">Save check-in</button>' +
+      '<button class="sub" data-act="ciskip" data-wk="' + wk + '">Skip this week</button></div>' +
+    '<p class="aimeta">Rough answers are fine — they let the analysis tell fatigue from a real stall. Skipped weeks count as unknown.</p></div>';
+}
+
+function openPain(){
+  const wk = mondayOf(isoToday());
+  const c = checkin(wk, false) || {};
+  openModal("Note pain · this week",
+    JOINTS.map(([k, label]) =>
+      '<div class="fld"><span class="lbl">' + label + '</span><div class="chips">' +
+        PAIN.map(([t, v]) => '<button class="chip' + (c[k] === v ? " on" : "") + '" data-act="painset" data-k="' + k + '" data-v="' + v + '">' + t + "</button>").join("") +
+      "</div></div>").join("") +
+    "<p style='margin:4px 0 0;font-size:11.5px;color:var(--faint);line-height:1.5'>Worst pain during warm-up sets so far this week " +
+    "(week of " + fmtShort(wk) + "). It pre-fills Sunday's check-in.</p>");
+}
+
+const CHANGE_TYPES = [["deload", "Deload"], ["volume", "Volume change"], ["bjj", "BJJ change"], ["program", "Program change"], ["other", "Other"]];
+/* Auto entries carry a ref (e.g. "slot:2026-12-03"); a repeat edit of
+   the same thing replaces the last entry instead of piling up. */
+function logChange(type, detail, ref){
+  if(!Array.isArray(S.changelog)) S.changelog = [];
+  const entry = { date: isoToday(), at: new Date().toISOString(), type, detail, ref: ref || null };
+  const last = S.changelog[S.changelog.length - 1];
+  if(last && ref && last.ref === ref && last.type === type) S.changelog[S.changelog.length - 1] = entry;
+  else S.changelog.push(entry);
+}
+function openChangeLog(){
+  const recent = (S.changelog || []).slice(-6).reverse();
+  openModal("Log a change",
+    '<div class="fld"><span class="lbl">Type</span><div class="chips" id="cltypes">' +
+      CHANGE_TYPES.map(([v, t], i) => '<button class="chip' + (i === 0 ? " on" : "") + '" data-cl="' + v + '">' + t + "</button>").join("") +
+    "</div></div>" +
+    '<label class="fld"><span class="lbl">What changed</span>' +
+      '<input type="text" id="cltext" placeholder="e.g. added Wed gi class · Tue pull-ups 3→4 sets"></label>' +
+    '<button class="big-btn" id="clsave">Save</button>' +
+    (recent.length ? '<div class="aisec" style="margin-top:14px"><span class="lbl">Recent changes</span><ul class="cllist">' +
+      recent.map(c => "<li><span class='aimeta'>" + fmtShort(c.date) + "</span> " + esc(c.detail) + "</li>").join("") + "</ul></div>" : ""));
+  document.getElementById("cltypes").addEventListener("click", ev => {
+    const b = ev.target.closest("[data-cl]"); if(!b) return;
+    document.querySelectorAll("#cltypes .chip").forEach(c => c.classList.toggle("on", c === b));
+  });
+  document.getElementById("clsave").onclick = () => {
+    const text = document.getElementById("cltext").value.trim();
+    if(!text) return;
+    logChange(document.querySelector("#cltypes .chip.on").dataset.cl, text);
+    save(); closeModal(); pulse("Change logged");
+  };
+}
+
+function setSlot(n){
+  const sess = getSession(view, true);
+  if(n === isoDow(view)) delete sess.slot; else sess.slot = n;
+  sess.dayNum = slotOf(view);
+  logChange("day_moved", fmtShort(view) + " logged as " + dayDefFor(view).title, "slot:" + view);
+  save(); closeModal(); render();
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1570,7 +1780,8 @@ function guessType(dateStr){ return dayDefFor(dateStr).matType || "No-Gi"; }
 function newEntry(dateStr){
   const now = new Date().toISOString();
   const e = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-              date: dateStr, type: guessType(dateStr), min:"", rpe:null, text:"", created:now, updated:now };
+              date: dateStr, type: guessType(dateStr), start: dayDefFor(dateStr).matTime || "",
+              min:"", rpe:null, text:"", created:now, updated:now };
   journal().push(e);
   openEntry(e.id);
 }
@@ -1585,6 +1796,7 @@ function openEntry(id){
     '<div class="fld"><span class="lbl">Class</span><div class="chips" id="jtypes">' +
       MAT_TYPES.map(t => '<button class="chip' + (t === e.type ? " on" : "") + '" data-jtype="' + esc(t) + '">' + esc(t) + "</button>").join("") +
     "</div></div>" +
+    '<label class="fld"><span class="lbl">Class started</span><input type="time" id="jstart" value="' + esc(e.start || "") + '"></label>' +
     '<label class="fld"><span class="lbl">Minutes on the mat</span>' +
       '<input type="text" inputmode="numeric" id="jmin" value="' + esc(e.min ?? "") + '" placeholder="e.g. 90"></label>' +
     '<div class="fld"><span class="lbl">Session RPE</span><div class="rpe" id="jrpe">' +
@@ -1606,6 +1818,7 @@ function openEntry(id){
   };
   showLoad();
   document.getElementById("jdate").addEventListener("change", ev => { if(ev.target.value){ e.date = ev.target.value; touch(); } });
+  document.getElementById("jstart").addEventListener("change", ev => { e.start = ev.target.value; touch(); });
   document.getElementById("jtypes").addEventListener("click", ev => {
     const b = ev.target.closest("[data-jtype]"); if(!b) return;
     e.type = b.dataset.jtype;
@@ -2189,13 +2402,22 @@ function openProgramPicker(){
         (p.kind === "weekly" ? "Weekly · " + p.days.length + " days" : "14-day cycle") +
         (p.id === def ? " · default for this date" : "") + "</span></button>").join("") +
     "<p style='margin:6px 0 0;font-size:11.5px;color:var(--faint);line-height:1.5'>" +
-    "Applies to " + fmtShort(view) + " only. Which program runs when is set in Setup.</p>");
+    "Applies to " + fmtShort(view) + " only. Which program runs when is set in Setup.</p>" +
+    (programFor(view).kind === "weekly"
+      ? '<div class="fld" style="margin-top:16px"><span class="lbl">Log ' + fmtShort(view) + " as</span>" +
+          programFor(view).days.map((d, i) =>
+            '<button class="pick' + (i + 1 === slotOf(view) ? " on" : "") + '" data-act="setslot" data-n="' + (i + 1) + '">' +
+              "<b>" + DOW[(i + 1) % 7].slice(0, 3) + " · " + esc(d.title) + "</b>" +
+              "<span>" + (i + 1 === isoDow(view) ? "calendar day" : "&nbsp;") + "</span></button>").join("") +
+          '<span class="help">Moved a session? Log it as the day you actually trained, so targets and "last" line up.</span></div>'
+      : ""));
 }
 function setProgram(id){
   if(!PROGRAMS[id]) return;
   const sess = getSession(view, true);
   sess.program = id;
   sess.dayNum = slotOf(view);
+  logChange("program_override", fmtShort(view) + " logged under " + PROGRAMS[id].name, "prog:" + view);
   save(); closeModal(); render();
 }
 
@@ -2251,6 +2473,7 @@ function openSetup(){
     const b = blocks()[+e.target.dataset.block];
     if(!b || !e.target.value) return;
     S.blocks = blocks().map(x => x === b ? Object.assign({}, x, { start:e.target.value }) : x);
+    logChange("program", (PROGRAMS[b.program] || { name:b.program }).name + " starts " + e.target.value, "block:" + b.program);
     save(); render();
   }));
   document.getElementById("anchorDate").addEventListener("change", e => {
@@ -2326,7 +2549,7 @@ function buildCSV(){
   /* cycle / cycle_day: for a weekly program these are the block week and
      the weekday (Mon = 1), so the columns sort the same way either way. */
   const head = ["date","weekday","program","cycle","cycle_day","day_title","exercise","is_main_lift",
-                "set","weight","unit","reps","est_1rm","notes"];
+                "set","weight","unit","reps","est_1rm","notes","rpe","clean","single_leg","bodyweight"];
   const out = [head.join(",")];
 
   Object.keys(S.sessions).sort().forEach(date => {
@@ -2347,13 +2570,15 @@ function buildCSV(){
         const e = epley(w, r);
         out.push([...base, exName, MAIN_EX.has(exName) ? "yes" : "no",
                   i + 1, w === null ? "" : fmtNum(w), S.unit, r === null ? "" : fmtNum(r),
-                  e === null ? "" : Math.round(e * 10) / 10, notes].map(csvCell).join(","));
+                  e === null ? "" : Math.round(e * 10) / 10, notes,
+                  st.rpe ?? "", st.clean === false ? "no" : "", s.uni && s.uni[exName] ? "yes" : "",
+                  (S.bw || {})[date] ?? ""].map(csvCell).join(","));
         wrote = true;
       });
     });
 
     if(!wrote && notes.trim()){
-      out.push([...base, "", "", "", "", S.unit, "", "", notes].map(csvCell).join(","));
+      out.push([...base, "", "", "", "", S.unit, "", "", notes, "", "", "", (S.bw || {})[date] ?? ""].map(csvCell).join(","));
     }
   });
   return out.join("\r\n");
