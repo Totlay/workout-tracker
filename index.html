@@ -1742,49 +1742,105 @@ function jumpTo(dateStr, exName, setIdx){
 }
 
 /* ═══════════════════════════════════════════════════════════
-   CLAUDE — journal structuring and game review
+   AI — journal structuring and game review (Gemini or Claude)
    Runs entirely in the browser with your own API key: the key lives
    in its own localStorage slot (never in S, so never in a backup or
-   an export) and requests go straight from this page to Anthropic.
-   The SDK is vendored (vendor/anthropic-sdk.js) and loaded only the
-   first time you press a Claude button.
+   an export) and requests go straight from this page to the provider.
+   Each provider's official SDK is vendored under vendor/ and loaded
+   only the first time you press an AI button.
    ═══════════════════════════════════════════════════════════ */
-const AI_MODEL  = "claude-opus-5-5";
-const KEY_STORE = "mesocycle.apikey";
+/* Two providers, same prompts and schemas. Gemini is the default (free
+   tier); Claude stays available. Each has its own key slot, and the
+   choice is a device setting — none of it lives in S. */
+const AI_PROVIDERS = {
+  gemini: { id:"gemini", name:"Gemini", model:"gemini-3.8-flash", keyStore:"mesocycle.key.gemini",
+            lib:"vendor/google-genai.js", global:"GoogleGenAISDK", keyHint:"AIza…",
+            keyUrl:"aistudio.google.com/apikey" },
+  claude: { id:"claude", name:"Claude", model:"claude-opus-5-5", keyStore:"mesocycle.apikey",
+            lib:"vendor/anthropic-sdk.js", global:"AnthropicSDK", keyHint:"sk-ant-…",
+            keyUrl:"console.anthropic.com" }
+};
+const PROVIDER_STORE = "mesocycle.aiprovider";
 
-function apiKey(){ try{ return localStorage.getItem(KEY_STORE) || ""; }catch(_){ return ""; } }
-function setApiKey(k){
-  try{ k ? localStorage.setItem(KEY_STORE, k) : localStorage.removeItem(KEY_STORE); return true; }
+function provider(){
+  let id = null;
+  try{ id = localStorage.getItem(PROVIDER_STORE); }catch(_){}
+  return AI_PROVIDERS[id] || AI_PROVIDERS.gemini;
+}
+function setProvider(id){ try{ localStorage.setItem(PROVIDER_STORE, id); }catch(_){} }
+function apiKey(p){ p = p || provider(); try{ return localStorage.getItem(p.keyStore) || ""; }catch(_){ return ""; } }
+function setApiKey(k, p){
+  p = p || provider();
+  try{ k ? localStorage.setItem(p.keyStore, k) : localStorage.removeItem(p.keyStore); return true; }
   catch(_){ return false; }
 }
 
-let sdkPromise = null;
-function loadSDK(){
-  const ready = () => window.AnthropicSDK && (window.AnthropicSDK.default || window.AnthropicSDK);
+const sdkPromises = {};
+function loadSDK(p){
+  const ready = () => window[p.global];
   if(ready()) return Promise.resolve(ready());
-  if(!sdkPromise) sdkPromise = new Promise((resolve, reject) => {
+  if(!sdkPromises[p.id]) sdkPromises[p.id] = new Promise((resolve, reject) => {
     const s = document.createElement("script");
-    s.src = "vendor/anthropic-sdk.js";
+    s.src = p.lib;
     s.onload  = () => ready() ? resolve(ready()) : reject(Object.assign(new Error("sdk"), { kind:"sdk" }));
-    s.onerror = () => { sdkPromise = null; reject(Object.assign(new Error("sdk"), { kind:"sdk" })); };
+    s.onerror = () => { delete sdkPromises[p.id]; reject(Object.assign(new Error("sdk"), { kind:"sdk" })); };
     document.head.appendChild(s);
   });
-  return sdkPromise;
+  return sdkPromises[p.id];
 }
 
-/* One structured-output request. Opus 5.5 always thinks; effort sets how
-   hard. Server-side fallbacks are on so a false-positive safety decline
-   (grappling talk is full of chokes and breaks) is retried on another
-   model instead of failing. */
-async function callClaude({ system, user, schema, effort }){
-  const key = apiKey();
-  if(!key) throw Object.assign(new Error("no key"), { kind:"nokey" });
-  const Anthropic = await loadSDK();
-  const client = new Anthropic({ apiKey:key, dangerouslyAllowBrowser:true, maxRetries:2 });
+/* effort: "medium" for one entry, "high" for a review. Both providers
+   get structured JSON back against the same schema. */
+async function callAI(req){
+  const p = provider();
+  if(!apiKey(p)) throw Object.assign(new Error("no key"), { kind:"nokey" });
+  const out = p.id === "claude" ? await callClaude(p, req) : await callGemini(p, req);
+  let data;
+  try{ data = JSON.parse(out.text); }
+  catch(_){ throw Object.assign(new Error("parse"), { kind:"parse" }); }
+  return { data, model: out.model || p.model };
+}
+
+/* Gemini — official @google/genai SDK, Interactions API. store:false so
+   the interaction is not kept server-side for follow-ups. */
+async function callGemini(p, { system, user, schema, effort }){
+  const sdk = await loadSDK(p);
+  const ai = new sdk.GoogleGenAI({ apiKey: apiKey(p) });
+  let res;
+  try{
+    res = await ai.interactions.create({
+      model: p.model,
+      input: user,
+      system_instruction: system,
+      store: false,
+      response_format: { type:"text", mime_type:"application/json", schema },
+      generation_config: { thinking_level: effort, max_output_tokens: 16000 }
+    });
+  }catch(err){
+    throw Object.assign(err, { kind: httpErrorKind(err) });
+  }
+  if(res.status === "incomplete" || res.status === "budget_exceeded")
+    throw Object.assign(new Error("truncated"), { kind:"truncated" });
+  if(res.status !== "completed"){
+    const codes = (res.errors || []).map(e => String(e.code || "").toLowerCase());
+    const blocked = codes.some(c => /safety|recitation|prohibited|blocklist|content_blocked|spii|language/.test(c));
+    const msg = (res.errors || []).map(e => e.message).filter(Boolean).join("; ");
+    throw Object.assign(new Error(msg || res.status), { kind: blocked ? "refusal" : "api" });
+  }
+  if(!res.output_text) throw Object.assign(new Error("empty"), { kind:"parse" });
+  return { text: res.output_text, model: typeof res.model === "string" ? res.model : p.model };
+}
+
+/* Claude — official @anthropic-ai/sdk. Opus 5.5 always thinks; effort sets
+   how hard. Server-side fallbacks retry a false-positive safety decline
+   (grappling talk is full of chokes and breaks) on another model. */
+async function callClaude(p, { system, user, schema, effort }){
+  const Anthropic = (await loadSDK(p)).default;
+  const client = new Anthropic({ apiKey: apiKey(p), dangerouslyAllowBrowser:true, maxRetries:2 });
   let res;
   try{
     res = await client.beta.messages.create({
-      model: AI_MODEL,
+      model: p.model,
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
@@ -1793,42 +1849,46 @@ async function callClaude({ system, user, schema, effort }){
       messages: [{ role:"user", content:user }]
     });
   }catch(err){
-    throw Object.assign(err, { kind: aiErrorKind(err, Anthropic) });
+    throw Object.assign(err, { kind: httpErrorKind(err) });
   }
   if(res.stop_reason === "refusal")    throw Object.assign(new Error("refusal"), { kind:"refusal" });
   if(res.stop_reason === "max_tokens") throw Object.assign(new Error("truncated"), { kind:"truncated" });
-  const text = res.content.filter(b => b.type === "text").map(b => b.text).join("");
-  let data;
-  try{ data = JSON.parse(text); }
-  catch(_){ throw Object.assign(new Error("parse"), { kind:"parse" }); }
-  return { data, model: res.model };
+  return { text: res.content.filter(b => b.type === "text").map(b => b.text).join(""), model: res.model };
 }
 
-/* Most specific first — the subclasses all extend APIError. */
-function aiErrorKind(err, A){
-  if(A.AuthenticationError   && err instanceof A.AuthenticationError)   return "auth";
-  if(A.PermissionDeniedError && err instanceof A.PermissionDeniedError) return "perm";
-  if(A.RateLimitError        && err instanceof A.RateLimitError)        return "rate";
-  if(A.BadRequestError       && err instanceof A.BadRequestError)       return "bad";
-  if(A.InternalServerError   && err instanceof A.InternalServerError)   return "server";
-  if(A.APIConnectionError    && err instanceof A.APIConnectionError)    return "offline";
-  if(A.APIError              && err instanceof A.APIError)              return "api";
-  return "unknown";
+/* Both SDKs raise an error carrying the HTTP status; a connection
+   failure has none. Map the status, so one table serves both. */
+function httpErrorKind(err){
+  const st = err && typeof err.status === "number" ? err.status : null;
+  if(st === null) return "offline";
+  const m = String(err.message || "");
+  if(st === 401 || (st === 400 && /api[_ ]?key/i.test(m))) return "auth";
+  if(st === 402) return "pay";
+  if(st === 403) return "perm";
+  if(st === 404) return "model";
+  if(st === 429) return "rate";
+  if(st >= 500)  return "server";
+  if(st === 400) return "bad";
+  return "api";
 }
 function aiErrorText(err){
+  const p = provider();
+  const why = ((err && err.message) || "").replace(/^\d{3}\s*/, "").slice(0, 160);
   switch(err && err.kind){
-    case "nokey":     return "Add your Anthropic API key in Setup first.";
-    case "sdk":       return "Couldn't load the Claude library — are you offline?";
-    case "offline":   return "No connection to Anthropic — try again when you're online.";
-    case "auth":      return "The API key was rejected. Check it in Setup.";
-    case "perm":      return "This key isn't allowed to use " + AI_MODEL + ".";
-    case "rate":      return "Rate limited — wait a minute and try again.";
-    case "server":    return "Anthropic is overloaded right now — try again shortly.";
-    case "bad":       return "Request rejected: " + ((err && err.message) || "").slice(0, 160);
-    case "refusal":   return "Claude declined to process this entry.";
+    case "nokey":     return "Add your " + p.name + " API key in Setup first.";
+    case "sdk":       return "Couldn't load the " + p.name + " library — are you offline?";
+    case "offline":   return "No connection to " + p.name + " — try again when you're online.";
+    case "auth":      return "The " + p.name + " API key was rejected. Check it in Setup.";
+    case "pay":       return "No credit left on this " + p.name + " account.";
+    case "perm":      return "This key isn't allowed to do that: " + why;
+    case "model":     return "Model " + p.model + " wasn't found for this key.";
+    case "rate":      return "Rate or daily limit reached — wait and try again" + (p.id === "gemini" ? " (free daily quota resets at midnight Pacific)." : ".");
+    case "server":    return p.name + " is overloaded right now — try again shortly.";
+    case "bad":       return "Request rejected: " + why;
+    case "refusal":   return p.name + " declined to process this.";
     case "truncated": return "The answer was cut off — try again.";
     case "parse":     return "Got an unreadable answer — try again.";
-    default:          return "Something went wrong: " + ((err && err.message) || "unknown error").slice(0, 160);
+    default:          return "Something went wrong: " + (why || "unknown error");
   }
 }
 
@@ -1908,7 +1968,7 @@ function entryAiStale(e){ return !!(e.ai && e.ai.src !== hashText(e.text || ""))
 async function structureEntry(e){
   const meta = [e.type, num(e.min) !== null ? e.min + " min" : null, num(e.rpe) !== null ? "session RPE " + e.rpe : null, e.date]
     .filter(Boolean).join(" · ");
-  const { data, model } = await callClaude({
+  const { data, model } = await callAI({
     system: ENTRY_SYSTEM, schema: ENTRY_SCHEMA, effort: "medium",
     user: "Session: " + meta + "\n\nJournal entry:\n" + (e.text || "").trim()
   });
@@ -1932,7 +1992,7 @@ async function runReview(){
     text: (e.text || "").trim(),
     structured: e.ai && !entryAiStale(e) ? e.ai.data : null
   }));
-  const { data, model } = await callClaude({
+  const { data, model } = await callAI({
     system: REVIEW_SYSTEM, schema: REVIEW_SCHEMA, effort: "high",
     user: "Journal entries, oldest first:\n" + JSON.stringify(payload, null, 1)
   });
@@ -1998,10 +2058,10 @@ function reviewHTML(rev){
 /* The Claude block inside the entry editor. */
 function aiBlockHTML(e){
   if(!apiKey()){
-    return '<div class="aibox"><button class="sub" data-act="setup">Add a Claude API key in Setup to structure entries</button></div>';
+    return '<div class="aibox"><button class="sub" data-act="setup">Add a ' + provider().name + ' API key in Setup to structure entries</button></div>';
   }
   const stale = entryAiStale(e);
-  const label = e.ai ? (stale ? "Re-structure (text changed)" : "Re-structure") : "Structure with Claude";
+  const label = e.ai ? (stale ? "Re-structure (text changed)" : "Re-structure") : "Structure with " + provider().name;
   return '<div class="aibox">' +
     '<button class="sub key" id="jai"' + ((e.text || "").trim() ? "" : " disabled") + ">" + label + "</button>" +
     '<div class="aierr" id="jaierr"></div>' +
@@ -2020,7 +2080,7 @@ function renderReviewBox(){
       pc.map(([p, n]) => '<span class="chip static">' + esc(p) + " ×" + n + "</span>").join("") + "</div></div>" : "") +
     '<button class="sub" id="jrev" data-act="jreview"' + (apiKey() ? "" : " disabled") + ">" +
       (last ? "Run game review again" : "Run game review") + "</button>" +
-    '<div class="aierr" id="jreverr">' + (apiKey() ? "" : "Add a Claude API key in Setup to run reviews.") + "</div>" +
+    '<div class="aierr" id="jreverr">' + (apiKey() ? "" : "Add a " + provider().name + " API key in Setup to run reviews.") + "</div>" +
     (last ? '<details class="revcard" open><summary>Game review · ' + fmtShort(last.at.slice(0, 10)) + "</summary>" + reviewHTML(last) + "</details>" : "");
 }
 
@@ -2091,12 +2151,18 @@ function openSetup(){
       '<button id="ulb" class="' + (S.unit === "lb" ? "on" : "") + '">lb</button>' +
       '<button id="ukg" class="' + (S.unit === "kg" ? "on" : "") + '">kg</button>' +
     "</div><span class='help'>Label only — no conversion is applied to numbers you already entered.</span></div>" +
-    '<div class="fld"><span class="lbl">Claude API key</span>' +
-      '<input type="password" id="akey" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" value="' + esc(apiKey()) + '"' +
+    '<div class="fld"><span class="lbl">AI for the BJJ journal</span><div class="seg" id="aprov">' +
+      Object.values(AI_PROVIDERS).map(p => '<button data-prov="' + p.id + '" class="' + (p.id === provider().id ? "on" : "") + '">' + p.name + "</button>").join("") +
+      "</div></div>" +
+    '<div class="fld"><span class="lbl">' + provider().name + ' API key</span>' +
+      '<input type="password" id="akey" autocomplete="off" spellcheck="false" placeholder="' + provider().keyHint + '" value="' + esc(apiKey()) + '"' +
         ' style="width:100%;height:44px;border-radius:9px;border:1px solid var(--line);background:var(--surface);padding:0 10px;font-family:var(--mono);font-size:14px">' +
       '<div class="subacts" style="margin-top:8px"><button class="sub" id="akeysave">Save key</button><button class="sub" id="akeydel">Remove</button></div>' +
-      '<span class="help">Used for journal structuring and game reviews with ' + AI_MODEL + '. Stored only on this device — ' +
-        'never in backups or exports — and sent only to Anthropic. Each use costs a few cents on your Anthropic account.</span></div>' +
+      '<span class="help">Get one at ' + provider().keyUrl + '. Model: ' + provider().model + '. Stored only on this device — ' +
+        'never in backups or exports — and sent only to ' + (provider().id === "gemini" ? "Google" : "Anthropic") + ". " +
+        (provider().id === "gemini"
+          ? "<b>Free tier:</b> no cost within the daily limit, but Google may use what you send to improve its products. On a paid Gemini key it doesn't."
+          : "Each use costs a few cents on your Anthropic account.") + "</span></div>" +
     '<div class="fld"><span class="lbl">Danger</span>' +
       '<button class="sub" id="wipe" style="width:100%;color:var(--red);border-color:var(--red)">Erase all data</button></div>');
 
@@ -2114,10 +2180,14 @@ function openSetup(){
   });
   document.getElementById("akeysave").onclick = () => {
     const k = document.getElementById("akey").value.trim();
-    if(k && !/^sk-ant-/.test(k) && !confirm("That doesn't look like an Anthropic key (they start with sk-ant-). Save anyway?")) return;
+    const looks = provider().id === "claude" ? /^sk-ant-/.test(k) : /^AIza/.test(k);
+    if(k && !looks && !confirm("That doesn't look like a " + provider().name + " key (" + provider().keyHint + "). Save anyway?")) return;
     pulse(setApiKey(k) ? (k ? "Key saved" : "Key removed") : "Couldn't save key");
     renderFeed();
   };
+  document.querySelectorAll("#aprov [data-prov]").forEach(b => b.onclick = () => {
+    setProvider(b.dataset.prov); renderFeed(); openSetup();
+  });
   document.getElementById("akeydel").onclick = () => {
     setApiKey(""); document.getElementById("akey").value = ""; pulse("Key removed"); renderFeed();
   };

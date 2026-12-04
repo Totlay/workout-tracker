@@ -88,33 +88,40 @@ guessed from the program day (`matType`: Mon No-Gi, Wed Gi, Sun Open Mat).
 and closed with nothing typed is dropped. Mat days on the Lift tab open the
 day's entry directly.
 
-## Claude: structuring the journal
+## AI: structuring the journal (Gemini or Claude)
 
-Two buttons, both optional, both using your own Anthropic API key:
+Two buttons, both optional, both using your own API key. Setup picks the
+provider; **Gemini is the default** because it has a free tier.
 
 | Button | What it sends | What comes back |
 | --- | --- | --- |
-| **Structure with Claude** (in an entry) | That entry's text, class, minutes, RPE, date | Summary, techniques, what worked, problems, takeaways, next focus, questions, all as JSON tied to a fixed list of positions |
+| **Structure with …** (in an entry) | That entry's text, class, minutes, RPE, date | Summary, techniques, what worked, problems, takeaways, next focus, questions, all as JSON tied to a fixed list of positions |
 | **Run game review** (BJJ tab) | Up to 40 entries from the last six weeks, raw text plus any structured version | Overview, recurring problems with dates, strengths, 1–3 focus areas with drills, questions for a coach |
 
-- Requests go straight from the browser to Anthropic with the official SDK
-  (`@anthropic-ai/sdk` 1.17.0, bundled to `vendor/anthropic-sdk.js` with
-  esbuild, Apache-2.0, license alongside). It is loaded only on first use.
-- Model `claude-opus-5-5` with structured outputs (`output_config.format`),
-  effort `medium` for an entry and `high` for a review. Server-side
-  fallbacks (`fallbacks: "default"`) are on, so a false-positive safety
-  decline on grappling vocabulary is retried on another model.
-- The key lives in its own `localStorage` slot (`mesocycle.apikey`), never
-  in app state, so it is never in a backup, an export or this repo.
+| | Gemini (default) | Claude |
+| --- | --- | --- |
+| Model | `gemini-3.8-flash` | `claude-opus-5-5` |
+| SDK (vendored, official) | `@google/genai` 3.7.0 → `vendor/google-genai.js` | `@anthropic-ai/sdk` 1.17.0 → `vendor/anthropic-sdk.js` |
+| Call | Interactions API, `response_format` JSON schema, `store: false` | Messages API, `output_config.format` JSON schema, `fallbacks: "default"` |
+| Depth | `thinking_level` medium (entry) / high (review) | `effort` medium / high |
+| Key | `aistudio.google.com/apikey` | `console.anthropic.com` |
+| Cost | Free within the daily quota. **On the free tier Google may use what you send to improve its products**; on a paid key it doesn't | A few cents per use |
+
+- Both SDKs are loaded only on first use. Both share the same prompts and
+  schemas, and their HTTP errors map through one table (`httpErrorKind`).
+- Each provider's key lives in its own `localStorage` slot
+  (`mesocycle.key.gemini`, `mesocycle.apikey`), and the provider choice in
+  `mesocycle.aiprovider`. None of it is in app state, so none of it is ever
+  in a backup, an export or this repo.
 - Results are stored next to the raw text (`entry.ai`, `S.reviews`, last 5)
   and never replace it. An entry whose text changed after structuring is
   flagged so you can re-run it.
 - Position counts over the last 30 days are computed locally from structured
   entries; no API call.
 
-To rebuild the bundle: `npm i @anthropic-ai/sdk esbuild`, then
-`npx esbuild entry.js --bundle --minify --platform=browser --format=iife --global-name=AnthropicSDK --outfile=vendor/anthropic-sdk.js`
-where `entry.js` is `import Anthropic from "@anthropic-ai/sdk"; export default Anthropic;`.
+To rebuild a bundle: `npm i <package> esbuild`, then
+`npx esbuild entry.js --bundle --minify --keep-names --platform=browser --format=iife --global-name=<GoogleGenAISDK|AnthropicSDK> --outfile=vendor/<file>.js`,
+where `entry.js` re-exports `GoogleGenAI` (or the default `Anthropic`).
 
 ## Records
 
@@ -131,7 +138,7 @@ program does not list it, so a record always has a set to land on.
 | `manifest.json` | Makes Chrome offer a real install instead of a bookmark. |
 | `sw.js` | Precaches the shell so it opens with no signal. |
 | `icon-*.png` | Home-screen icons; the `maskable` one is inset for Android's circle crop. |
-| `vendor/anthropic-sdk.js` | The Anthropic SDK as one browser file, for the Claude buttons. |
+| `vendor/google-genai.js`, `vendor/anthropic-sdk.js` | The Gemini and Anthropic SDKs, one browser file each, licences alongside. |
 
 ## Adding features without losing data
 
@@ -172,7 +179,7 @@ it came from.
 
 ## How offline works
 
-`sw.js` precaches the shell files (and the vendored SDK) on install and serves **cache first** —
+`sw.js` precaches the shell files (and the vendored SDKs) on install and serves **cache first** —
 offline is the normal case, not the fallback. A background refetch refreshes
 each file when there *is* a network, so the next launch is current. Navigations
 fall back to the cached page, so a cold deep link still opens.

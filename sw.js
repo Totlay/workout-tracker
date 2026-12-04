@@ -5,7 +5,7 @@
 
    Bump VERSION whenever a shipped file changes: it names a fresh cache,
    and the old one is deleted on activate. */
-const VERSION = "mesocycle-v6";
+const VERSION = "mesocycle-v7";
 const SHELL = [
   "./",
   "./index.html",
@@ -13,7 +13,8 @@ const SHELL = [
   "./icon-192.png",
   "./icon-512.png",
   "./icon-maskable-512.png",
-  "./vendor/anthropic-sdk.js"
+  "./vendor/anthropic-sdk.js",
+  "./vendor/google-genai.js"
 ];
 
 self.addEventListener("install", e => {
