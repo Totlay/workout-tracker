@@ -67,6 +67,34 @@ variant keeps its own PRs. Switching moves any sets already typed that day.
 Exercise names are shared across programs wherever it is the same lift
 (`Pullups`, `Squat`, `Bench Press`, …), so PRs and history carry across.
 
+## Tabs
+
+Three pages in a horizontal scroll-snap strip: **Lift · BJJ · Analysis**.
+Swipe between them or tap the bottom bar. Each page scrolls on its own, so
+every tab keeps its place. Analysis is a placeholder for the computed trends.
+
+## BJJ journal
+
+`S.journal` is a flat list of mat sessions, kept apart from lifting sessions
+so a day can hold both and doubles can hold two:
+
+```
+{ id, date, type, min, rpe, text, created, updated }
+```
+
+Load is `min × rpe` (session-RPE, arbitrary units). The class type is
+guessed from the program day (`matType`: Mon No-Gi, Wed Gi, Sun Open Mat).
+`text` is the raw entry and nothing but you ever rewrites it. An entry opened
+and closed with nothing typed is dropped. Mat days on the Lift tab open the
+day's entry directly.
+
+## Records
+
+Both records on a card, and every line on the PR Board, are buttons: tapping
+one opens the date it was set, scrolls to the exercise and flashes the exact
+set. Every exercise with logged sets on a date is shown even if the day's
+program does not list it, so a record always has a set to land on.
+
 ## Files
 
 | File | Why it exists |

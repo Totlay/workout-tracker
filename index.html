@@ -81,7 +81,90 @@ button{cursor:pointer;background:none;border:0;padding:0}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
-.wrap{max-width:540px;margin:0 auto;padding:0 12px calc(28px + env(safe-area-inset-bottom))}
+.wrap{max-width:540px;margin:0 auto;padding:0 12px 28px}
+
+/* ── pages + tab bar ────────────────────────────────────────
+   Three full-width pages in a horizontal scroll-snap strip: swipe
+   between them, or tap the bar. Each page scrolls vertically on its
+   own, so the sticky header sticks to its page and every tab keeps
+   its scroll position. */
+:root{--tabh:56px}
+html,body{height:100%;overflow:hidden}
+.pager{
+  position:fixed;left:0;right:0;top:0;
+  bottom:calc(var(--tabh) + env(safe-area-inset-bottom));
+  display:flex;overflow-x:auto;overflow-y:hidden;
+  scroll-snap-type:x mandatory;overscroll-behavior-x:contain;
+  scrollbar-width:none;
+}
+.pager::-webkit-scrollbar{display:none}
+.page{
+  flex:0 0 100%;width:100%;height:100%;
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;
+  scroll-snap-align:start;scroll-snap-stop:always;
+}
+.tabbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;
+  height:calc(var(--tabh) + env(safe-area-inset-bottom));
+  padding-bottom:env(safe-area-inset-bottom);
+  display:grid;grid-template-columns:repeat(3,1fr);
+  background:var(--veil);border-top:1px solid var(--line);
+  backdrop-filter:saturate(180%) blur(14px);-webkit-backdrop-filter:saturate(180%) blur(14px);
+}
+.tab{
+  font-family:var(--disp);font-size:13px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--faint);position:relative;
+}
+.tab.on{color:var(--accent);font-weight:700}
+.tab.on::before{
+  content:"";position:absolute;top:0;left:30%;right:30%;height:2px;border-radius:0 0 2px 2px;
+  background:var(--accent);
+}
+
+/* ── BJJ journal ───────────────────────────────────────────── */
+.jstats{margin-top:6px;font-family:var(--mono);font-size:11.5px;color:var(--dim);letter-spacing:-.01em}
+.feed{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.jday{
+  font-family:var(--disp);font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--faint);margin:8px 2px -2px;
+}
+.jcard{
+  width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);
+  border-radius:12px;padding:10px 12px 11px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;gap:5px;
+}
+.jcard:active{border-color:var(--accent)}
+.jhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.jtype{
+  font-family:var(--disp);font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:2px 7px;
+}
+.jmeta{font-family:var(--mono);font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.jtext{
+  font-size:14px;color:var(--ink-2);line-height:1.45;white-space:pre-wrap;
+  display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;
+}
+.jtext.empty{color:var(--faint);font-style:italic}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{
+  height:36px;padding:0 11px;border-radius:9px;border:1px solid var(--line);background:var(--surface);
+  font-family:var(--disp);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);
+}
+.chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+.rpe{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.rpe .chip{padding:0;font-family:var(--mono);font-size:14px;letter-spacing:0}
+.jbody{min-height:220px}
+.load{font-family:var(--mono);font-size:12px;color:var(--dim);margin-top:6px}
+
+/* tap a record to open the session it was set in */
+button.prcell{text-align:left;font:inherit;border-radius:0}
+button.prcell:not([disabled]):active{background:var(--surface-2)}
+button.prcell .prlab::after{content:" ↗";color:var(--faint)}
+button.prcell[disabled] .prlab::after{content:""}
+button.prline{width:100%;text-align:left;border-radius:6px}
+button.prline:active{background:var(--surface)}
+@keyframes flash{0%,40%{background:var(--gold-soft);box-shadow:0 0 0 2px var(--gold-line)}100%{background:transparent;box-shadow:0 0 0 2px transparent}}
+.row.flash{animation:flash 2.4s ease-out;border-radius:9px}
 
 /* ── header ─────────────────────────────────────────────── */
 .top{
@@ -178,7 +261,7 @@ h1{flex:1;min-width:0}
 /* ── save pill ──────────────────────────────────────────── */
 .saved{
   position:fixed;left:50%;transform:translateX(-50%);
-  bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;
+  bottom:calc(var(--tabh) + 14px + env(safe-area-inset-bottom));z-index:60;
   font-family:var(--disp);font-size:12px;letter-spacing:.14em;text-transform:uppercase;
   background:var(--ink);color:var(--bg);padding:7px 14px;border-radius:99px;
   opacity:0;pointer-events:none;transition:opacity .25s;
@@ -413,6 +496,8 @@ textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)
 .empty{color:var(--faint);font-size:13.5px;padding:14px 0}
 </style>
 
+<div class="pager" id="pager">
+<section class="page" id="pg-lift" aria-label="Lift">
 <div class="top">
   <div class="top-in">
     <div class="nav">
@@ -448,6 +533,35 @@ textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)
 
   <div class="foot" id="foot"></div>
 </div>
+</section>
+
+<section class="page" id="pg-bjj" aria-label="BJJ journal">
+  <div class="top"><div class="top-in">
+    <div class="title" style="margin-top:2px"><h1>BJJ Journal</h1></div>
+    <div class="jstats" id="jstats"></div>
+  </div></div>
+  <div class="wrap">
+    <button class="big-btn" data-act="jnew" style="margin-top:16px">+ New entry</button>
+    <div class="feed" id="feed"></div>
+  </div>
+</section>
+
+<section class="page" id="pg-ana" aria-label="Analysis">
+  <div class="top"><div class="top-in">
+    <div class="title" style="margin-top:2px"><h1>Analysis</h1></div>
+  </div></div>
+  <div class="wrap">
+    <div class="restcard" style="margin-top:16px"><div class="big" style="font-size:30px">Soon</div>
+      <p>Trend lines with regression, back-off calculator, progression badges, weekly sets per muscle and mat + lift load.</p></div>
+  </div>
+</section>
+</div>
+
+<nav class="tabbar" id="tabbar">
+  <button class="tab on" data-act="tab" data-i="0">Lift</button>
+  <button class="tab" data-act="tab" data-i="1">BJJ</button>
+  <button class="tab" data-act="tab" data-i="2">Analysis</button>
+</nav>
 
 <div class="saved" id="savepill">Saved</div>
 <div id="modal"></div>
@@ -559,7 +673,7 @@ const LOWER_ACC = [
 ];
 
 const LIFTBJJ_1 = [
-  { d:1, title:"BJJ · No-Gi 17:30", mat:true, ex:[] },
+  { d:1, title:"BJJ · No-Gi 17:30", mat:true, matType:"No-Gi", ex:[] },
   { d:2, title:"Upper 1 · Pull-up Vol + Bench Vol", ex:[
       {name:"Pullups",     main:true, sets:3, target:"3 × 6–8 (ramp to 4)",
        note:"RPE 7.5–8. +1.25 kg when all sets hit 8 cleanly. " + BW_HINT},
@@ -569,7 +683,7 @@ const LIFTBJJ_1 = [
       {name:"Tricep Pushdowns", sets:3, target:"3 × 10–15", note:"0–1 RIR."},
       {name:"Lateral Raises",   sets:3, target:"3 × 10–15", note:"0–1 RIR."}
   ]},
-  { d:3, title:"Lower 1 · Heavy Squat", ex:[
+  { d:3, title:"Lower 1 · Heavy Squat", matType:"Gi", ex:[
       {name:"Squat", main:true, sets:4, target:"4 × 5",
        note:"RPE 7–7.5. +2.5 kg when all sets are clean, linear toward ~100 kg."},
       {name:"Hamstring Curls", sets:3, target:"3 × 8–12", note:"Seated. 0–1 RIR."},
@@ -602,7 +716,7 @@ const LIFTBJJ_1 = [
       {name:"Preacher Curl",      sets:3, target:"2–3 × 8–12",  note:"0–1 RIR, full stretch."},
       {name:"Lateral Raises",     sets:3, target:"2–3 × 10–15", note:"0–1 RIR."}
   ]},
-  { d:7, title:"Open Mat 12:00", mat:true, ex:[] }
+  { d:7, title:"Open Mat 12:00", mat:true, matType:"Open Mat", ex:[] }
 ];
 
 const PROGRAMS = {
@@ -640,7 +754,7 @@ let readOnly   = false;   /* stored data is NEWER than this build — refuse to 
    To ship either: bump SCHEMA, add the migration under the version
    it upgrades FROM, and never delete an old one. A phone can sit on
    a cached build for months and arrive needing the whole chain. */
-const SCHEMA = 2;
+const SCHEMA = 3;
 
 const MIGRATIONS = {
   /* 1 → 2: multiple programs. Every session logged so far was the 14-day
@@ -651,8 +765,13 @@ const MIGRATIONS = {
     Object.values(s.sessions || {}).forEach(sess => { if(!sess.program) sess.program = "summer-2026"; });
     if(!Array.isArray(s.blocks)) s.blocks = defaultBlocks();
     return s;
+  },
+  /* 2 → 3: BJJ journal. Purely additive — an empty list of mat sessions. */
+  2: s => {
+    if(!Array.isArray(s.journal)) s.journal = [];
+    return s;
   }
-  /* e.g. 2: s => { renameExercise(s, "Cable Curls", "Incline Cable Curls"); return s; } */
+  /* e.g. 3: s => { renameExercise(s, "Cable Curls", "Incline Cable Curls"); return s; } */
 };
 
 /* Fold one exercise's history into another, merging rather than
@@ -677,7 +796,7 @@ function defaultBlocks(){
   return [ { program:FIRST_PROGRAM, start:null }, { program:"liftbjj-1", start:LIFTBJJ_START } ];
 }
 function blankState(){
-  return { version:SCHEMA, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{}, blocks:defaultBlocks() };
+  return { version:SCHEMA, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{}, blocks:defaultBlocks(), journal:[] };
 }
 
 /* Unparseable data is quarantined, never overwritten — a bad parse is
@@ -919,14 +1038,14 @@ function prFor(exName){
   for(const [date, s] of Object.entries(S.sessions)){
     const sets = (s.ex || {})[exName];
     if(!sets) continue;
-    sets.forEach(st => {
+    sets.forEach((st, i) => {
       if(!st) return;
       const w = num(st.w), r = num(st.r);
       if(r === null || r <= 0) return;
       const e = epley(w, r);
-      if(e !== null && (!best || e > best.e)) best = { w, r, e, date };
+      if(e !== null && (!best || e > best.e)) best = { w, r, e, date, i };
       const wv = w === null ? 0 : w;
-      if(!heavy || wv > heavy.w || (wv === heavy.w && r > heavy.r)) heavy = { w:wv, r, date };
+      if(!heavy || wv > heavy.w || (wv === heavy.w && r > heavy.r)) heavy = { w:wv, r, date, i };
     });
   }
   return { best, heavy };
@@ -939,12 +1058,15 @@ function setLabel(rec){
 function e1rmLabel(pr){
   return setLabel(pr.best) + (pr.best ? " <em>" + Math.round(pr.best.e) + "</em>" : "");
 }
+/* Each record is a button: tap it to open the session it was set in. */
 function prCells(pr){
   return '<div class="prs2">' +
-    '<div class="prcell"><span class="prlab">Best e1RM</span>' +
-      '<span class="prval' + (pr.best ? "" : " none") + '">' + e1rmLabel(pr) + "</span></div>" +
-    '<div class="prcell"><span class="prlab">Heaviest set</span>' +
-      '<span class="prval' + (pr.heavy ? "" : " none") + '">' + setLabel(pr.heavy) + "</span></div>" +
+    '<button class="prcell" data-act="gopr" data-kind="best"' + (pr.best ? "" : " disabled") + '>' +
+      '<span class="prlab">Best e1RM</span>' +
+      '<span class="prval' + (pr.best ? "" : " none") + '">' + e1rmLabel(pr) + "</span></button>" +
+    '<button class="prcell" data-act="gopr" data-kind="heavy"' + (pr.heavy ? "" : " disabled") + '>' +
+      '<span class="prlab">Heaviest set</span>' +
+      '<span class="prval' + (pr.heavy ? "" : " none") + '">' + setLabel(pr.heavy) + "</span></button>" +
   "</div>";
 }
 /* Does this set tie or beat either record? */
@@ -981,11 +1103,16 @@ function exercisesFor(dateStr){
   const def = dayDefFor(dateStr);
   const list = def.ex.map(e => resolveAlt(dateStr, e));
   const s = S.sessions[dateStr];
-  if(s && s.extra){
-    s.extra.forEach(n => {
-      if(!list.some(e => e.name === n)) list.push({ name:n, sets:3, target:"added", extra:true, main:MAIN_EX.has(n) });
-    });
-  }
+  const add = n => {
+    if(!list.some(e => e.name === n)) list.push({ name:n, sets:3, target:"added", extra:true, main:MAIN_EX.has(n) });
+  };
+  if(s && s.extra) s.extra.forEach(add);
+  /* Anything with logged sets that the day does not list — an old name, a
+     day logged under another program — still shows, so no set is ever
+     hidden (and a PR always has a card to jump to). */
+  if(s) Object.keys(s.ex || {}).forEach(n => {
+    if((s.ex[n] || []).some(x => x && (num(x.w) !== null || num(x.r) !== null))) add(n);
+  });
   return list;
 }
 function setCount(dateStr, exDef){
@@ -1024,7 +1151,7 @@ function render(){
       const dt = addDays(mon, i);
       const cls = ["cell"];
       if(p.rest || p.mat) cls.push("rest");
-      if(hasData(dt)) cls.push("logged");
+      if(hasData(dt) || hasMat(dt)) cls.push("logged");
       if(dt === view) cls.push("now");
       return '<button class="' + cls.join(" ") + '" data-act="goto" data-date="' + dt + '" ' +
              'title="' + esc(p.title) + ' — ' + fmtShort(dt) + '">' + "MTWTFSS"[i] + "</button>";
@@ -1036,7 +1163,7 @@ function render(){
       const dt = addDays(cycleStart, p.d - 1);
       const cls = ["cell"];
       if(p.rest) cls.push("rest");
-      if(hasData(dt)) cls.push("logged");
+      if(hasData(dt) || hasMat(dt)) cls.push("logged");
       if(p.d === dn) cls.push("now");
       return '<button class="' + cls.join(" ") + '" data-act="goto" data-date="' + dt + '" ' +
              'title="Day ' + p.d + ' — ' + esc(p.title) + ' — ' + fmtShort(dt) + '">' + p.d + "</button>";
@@ -1056,12 +1183,15 @@ function render(){
     /* Mat day: no lifting programmed, but anything added still logs. */
     day.innerHTML =
       '<div class="restcard"><div class="big">Mat</div>' +
-      '<p>' + esc(def.title) + '. No lifting programmed — notes below until the BJJ journal lands.</p></div>' +
+      '<p>' + esc(def.title) + '. No lifting programmed.</p>' +
+      '<button class="big-btn" data-act="jlift" style="margin-top:14px">' +
+        (hasMat(view) ? "Open journal (" + entriesOn(view).length + ")" : "Write journal") + "</button></div>" +
       exercisesFor(view).map(exHTML).join("") + addExHTML() + notesHTML();
   }else{
     day.innerHTML = exercisesFor(view).map(exHTML).join("") + addExHTML() + notesHTML();
   }
   renderFoot();
+  renderFeed();
 }
 
 function renderBanner(){
@@ -1182,6 +1312,9 @@ function refreshLive(exName){
   const cells = card.querySelectorAll(".prval");
   if(cells[0]){ cells[0].innerHTML = e1rmLabel(pr); cells[0].classList.toggle("none", !pr.best); }
   if(cells[1]){ cells[1].innerHTML = setLabel(pr.heavy); cells[1].classList.toggle("none", !pr.heavy); }
+  const btns = card.querySelectorAll("button.prcell");
+  if(btns[0]) btns[0].disabled = !pr.best;
+  if(btns[1]) btns[1].disabled = !pr.heavy;
 
   const last = lastSession(view, exName);
   card.querySelectorAll(".row").forEach(row => {
@@ -1240,6 +1373,20 @@ document.addEventListener("click", e => {
     case "nextday": view = addDays(view,  1); render(); break;
     case "today":   view = isoToday(); render(); pulse(fmtShort(view)); break;
     case "goto":    view = btn.dataset.date; render(); break;
+    case "tab":     goTab(+btn.dataset.i, true); break;
+    case "jnew":    newEntry(tab === 0 ? view : isoToday()); break;
+    case "jlift": {
+      const es = entriesOn(view);
+      if(es.length) openEntry(es[es.length - 1].id); else newEntry(view);
+      break;
+    }
+    case "jopen":   openEntry(btn.dataset.id); break;
+    case "gopr": {
+      const ex = name || btn.dataset.ex;
+      const rec = ex && prFor(ex)[btn.dataset.kind];
+      if(rec) jumpTo(rec.date, ex, rec.i);
+      break;
+    }
 
     case "addset": {
       const sets = getSets(view, name, true);
@@ -1313,6 +1460,207 @@ function addExercise(){
 }
 
 /* ═══════════════════════════════════════════════════════════
+   TABS — Lift · BJJ · Analysis
+   The pager is a horizontal scroll-snap strip, so a swipe and a tap on
+   the bar end in the same place. `tab` follows the scroll position.
+   ═══════════════════════════════════════════════════════════ */
+let tab = 0;
+const pagerEl = () => document.getElementById("pager");
+function setTab(i){
+  tab = i;
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", +t.dataset.i === i));
+}
+function goTab(i, smooth){
+  const p = pagerEl();
+  const left = i * p.clientWidth;
+  if(typeof p.scrollTo === "function") p.scrollTo({ left, behavior: smooth ? "smooth" : "auto" });
+  else p.scrollLeft = left;
+  setTab(i);
+}
+(function pagerSync(){
+  const p = pagerEl();
+  let t = null;
+  p.addEventListener("scroll", () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const w = p.clientWidth || 1;
+      const i = Math.round(p.scrollLeft / w);
+      if(i !== tab) setTab(i);
+    }, 60);
+  }, { passive:true });
+  /* rotation / resize: stay on the same page */
+  window.addEventListener("resize", () => { p.scrollLeft = tab * p.clientWidth; });
+})();
+
+/* ═══════════════════════════════════════════════════════════
+   BJJ JOURNAL
+   S.journal is a flat list of mat sessions:
+     { id, date, type, min, rpe, text, created, updated }
+   Kept apart from lifting sessions on purpose — a day can hold both,
+   and doubles mean more than one entry per date. `text` is the raw
+   ramble and is never rewritten by anything but you.
+   ═══════════════════════════════════════════════════════════ */
+const MAT_TYPES = ["No-Gi", "Gi", "Open Mat", "Luta Livre", "BJJ & Ringen", "Wrestling", "Kickboxing", "Other"];
+let openEntryId = null;
+
+function journal(){ if(!Array.isArray(S.journal)) S.journal = []; return S.journal; }
+function entriesOn(dateStr){ return journal().filter(e => e.date === dateStr); }
+function hasMat(dateStr){ return entriesOn(dateStr).length > 0; }
+function entryById(id){ return journal().find(e => e.id === id); }
+function entryLoad(e){ const m = num(e.min), r = num(e.rpe); return m !== null && r !== null ? Math.round(m * r) : null; }
+function entryEmpty(e){ return !(e.text || "").trim() && num(e.min) === null && num(e.rpe) === null; }
+
+/* Class type the day most likely was, from the program day. */
+function guessType(dateStr){ return dayDefFor(dateStr).matType || "No-Gi"; }
+
+function newEntry(dateStr){
+  const now = new Date().toISOString();
+  const e = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+              date: dateStr, type: guessType(dateStr), min:"", rpe:null, text:"", created:now, updated:now };
+  journal().push(e);
+  openEntry(e.id);
+}
+
+function openEntry(id){
+  const e = entryById(id);
+  if(!e) return;
+  openEntryId = id;
+  const d = parseISO(e.date);
+  openModal("BJJ · " + DOW[d.getDay()].slice(0,3) + " " + fmtShort(e.date),
+    '<label class="fld"><span class="lbl">Date</span><input type="date" id="jdate" value="' + e.date + '"></label>' +
+    '<div class="fld"><span class="lbl">Class</span><div class="chips" id="jtypes">' +
+      MAT_TYPES.map(t => '<button class="chip' + (t === e.type ? " on" : "") + '" data-jtype="' + esc(t) + '">' + esc(t) + "</button>").join("") +
+    "</div></div>" +
+    '<label class="fld"><span class="lbl">Minutes on the mat</span>' +
+      '<input type="text" inputmode="numeric" id="jmin" value="' + esc(e.min ?? "") + '" placeholder="e.g. 90"></label>' +
+    '<div class="fld"><span class="lbl">Session RPE</span><div class="rpe" id="jrpe">' +
+      [1,2,3,4,5,6,7,8,9,10].map(n => '<button class="chip' + (num(e.rpe) === n ? " on" : "") + '" data-jrpe="' + n + '">' + n + "</button>").join("") +
+    '</div><div class="load" id="jload"></div></div>' +
+    '<label class="fld"><span class="lbl">What we drilled · how it felt · what to fix</span>' +
+      '<textarea class="jbody" id="jtext" placeholder="Just ramble — dictate with the mic key on the ride home. Positions, what worked, what got you, questions for next time…">' +
+      esc(e.text || "") + "</textarea></label>" +
+    '<div class="subacts">' +
+      '<button class="sub" data-act="closemodal" style="background:var(--accent);border-color:var(--accent);color:var(--on-accent)">Done</button>' +
+      '<button class="sub" id="jdel" style="color:var(--red);border-color:var(--red)">Delete</button>' +
+    "</div>");
+
+  const touch = () => { e.updated = new Date().toISOString(); save(true); renderFeed(); renderStripOnly(); };
+  const showLoad = () => {
+    const l = entryLoad(e);
+    document.getElementById("jload").textContent = l === null ? "Load = minutes × RPE" : "Load " + l + " AU";
+  };
+  showLoad();
+  document.getElementById("jdate").addEventListener("change", ev => { if(ev.target.value){ e.date = ev.target.value; touch(); } });
+  document.getElementById("jtypes").addEventListener("click", ev => {
+    const b = ev.target.closest("[data-jtype]"); if(!b) return;
+    e.type = b.dataset.jtype;
+    document.querySelectorAll("#jtypes .chip").forEach(c => c.classList.toggle("on", c === b));
+    touch();
+  });
+  document.getElementById("jmin").addEventListener("input", ev => {
+    ev.target.value = ev.target.value.replace(/[^0-9]/g, "");
+    e.min = ev.target.value; showLoad(); touch();
+  });
+  document.getElementById("jrpe").addEventListener("click", ev => {
+    const b = ev.target.closest("[data-jrpe]"); if(!b) return;
+    const n = +b.dataset.jrpe;
+    e.rpe = num(e.rpe) === n ? null : n;            /* tap again to clear */
+    document.querySelectorAll("#jrpe .chip").forEach(c => c.classList.toggle("on", +c.dataset.jrpe === num(e.rpe)));
+    showLoad(); touch();
+  });
+  document.getElementById("jtext").addEventListener("input", ev => { e.text = ev.target.value; touch(); });
+  document.getElementById("jdel").onclick = () => {
+    if(!entryEmpty(e) && !confirm("Delete this journal entry?")) return;
+    S.journal = journal().filter(x => x.id !== e.id);
+    openEntryId = null;
+    save(); closeModal(); render(); pulse("Deleted");
+  };
+}
+
+/* An entry opened and closed without anything typed is dropped, so a
+   stray "+ New entry" never leaves a blank card behind. */
+function dropIfEmpty(){
+  if(!openEntryId) return;
+  const e = entryById(openEntryId);
+  openEntryId = null;
+  if(e && entryEmpty(e)){
+    S.journal = journal().filter(x => x.id !== e.id);
+    save(true);
+  }
+  render();   /* the Lift day's mat card shows the entry count */
+}
+
+function renderFeed(){
+  const feed = document.getElementById("feed");
+  if(!feed) return;
+  const list = journal().slice().sort((a, b) =>
+    a.date === b.date ? (b.created || "").localeCompare(a.created || "") : (a.date < b.date ? 1 : -1));
+
+  /* this week (Mon–Sun) at a glance */
+  const mon = mondayOf(isoToday()), sun = addDays(mon, 6);
+  const wk = list.filter(e => e.date >= mon && e.date <= sun);
+  const mins = wk.reduce((a, e) => a + (num(e.min) || 0), 0);
+  const load = wk.reduce((a, e) => a + (entryLoad(e) || 0), 0);
+  document.getElementById("jstats").textContent =
+    "This week: " + wk.length + " session" + (wk.length === 1 ? "" : "s") + " · " + mins + " min · " + load + " AU" +
+    "  ·  All time: " + list.length;
+
+  if(!list.length){
+    feed.innerHTML = '<p class="empty">No mat sessions yet. Tap <b>+ New entry</b> after class.</p>';
+    return;
+  }
+  let html = "", lastDate = null;
+  list.forEach(e => {
+    if(e.date !== lastDate){
+      const d = parseISO(e.date);
+      html += '<div class="jday">' + DOW[d.getDay()].slice(0,3) + " · " + fmtDate(e.date) + "</div>";
+      lastDate = e.date;
+    }
+    const meta = [num(e.min) !== null ? e.min + " min" : null,
+                  num(e.rpe) !== null ? "RPE " + e.rpe : null,
+                  entryLoad(e) !== null ? entryLoad(e) + " AU" : null].filter(Boolean).join(" · ");
+    const txt = (e.text || "").trim();
+    html += '<button class="jcard" data-act="jopen" data-id="' + esc(e.id) + '">' +
+      '<div class="jhead"><span class="jtype">' + esc(e.type || "Mat") + "</span>" +
+        (meta ? '<span class="jmeta">' + esc(meta) + "</span>" : "") + "</div>" +
+      '<div class="jtext' + (txt ? "" : " empty") + '">' + (txt ? esc(txt) : "No notes yet") + "</div>" +
+    "</button>";
+  });
+  feed.innerHTML = html;
+}
+
+/* Journal edits only need the strip's dots refreshed, not the whole day
+   (re-rendering the day would steal focus from a set input elsewhere). */
+function renderStripOnly(){
+  document.querySelectorAll("#strip .cell").forEach(c => {
+    const dt = c.dataset.date;
+    c.classList.toggle("logged", hasData(dt) || hasMat(dt));
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   PR → SESSION
+   Open the date a record was set, scroll to the exercise and flash
+   the exact set.
+   ═══════════════════════════════════════════════════════════ */
+function jumpTo(dateStr, exName, setIdx){
+  closeModal();
+  goTab(0, false);
+  view = dateStr;
+  render();
+  const card = document.querySelector('.ex[data-ex="' + CSS.escape(exName) + '"]');
+  if(!card) return;
+  const row = card.querySelector('.row[data-set="' + setIdx + '"]');
+  const target = row || card;
+  if(typeof target.scrollIntoView === "function") target.scrollIntoView({ block:"center", behavior:"smooth" });
+  if(row){
+    row.classList.remove("flash"); void row.offsetWidth; row.classList.add("flash");
+    setTimeout(() => row.classList.remove("flash"), 2600);
+  }
+  pulse(fmtShort(dateStr));
+}
+
+/* ═══════════════════════════════════════════════════════════
    MODALS
    ═══════════════════════════════════════════════════════════ */
 function openModal(title, body){
@@ -1325,7 +1673,10 @@ function openModal(title, body){
     if(ev.target.hasAttribute("data-scrim")) closeModal();
   });
 }
-function closeModal(){ document.getElementById("modal").innerHTML = ""; }
+function closeModal(){
+  document.getElementById("modal").innerHTML = "";
+  dropIfEmpty();
+}
 
 /* Override the program for this one date. The timeline (Setup) decides
    the default; this is for the odd day logged under the other plan. */
@@ -1408,19 +1759,21 @@ function openPRs(){
                     .filter(x => x.pr.best || x.pr.heavy)
                     .sort((a,b) => (MAIN_EX.has(b.n) - MAIN_EX.has(a.n)) || a.n.localeCompare(b.n));
 
-  const line = (label, rec, val) =>
-    '<div class="prline"><span class="prlab">' + label + "</span>" +
+  const line = (label, rec, val, ex, kind) =>
+    '<button class="prline" data-act="gopr" data-ex="' + esc(ex) + '" data-kind="' + kind + '"' + (rec ? "" : " disabled") + '>' +
+    '<span class="prlab">' + label + "</span>" +
     '<span class="prval' + (rec ? "" : " none") + '">' + val + "</span>" +
-    '<span class="prwhen">' + (rec ? fmtShort(rec.date) : "") + "</span></div>";
+    '<span class="prwhen">' + (rec ? fmtShort(rec.date) + " ↗" : "") + "</span></button>";
 
   const body = rows.length
     ? rows.map(x =>
         '<div class="prrow' + (MAIN_EX.has(x.n) ? " m" : "") + '">' +
           '<div class="prname">' + esc(x.n) + "</div>" +
-          line("Best e1RM",    x.pr.best,  e1rmLabel(x.pr)) +
-          line("Heaviest set", x.pr.heavy, setLabel(x.pr.heavy)) +
+          line("Best e1RM",    x.pr.best,  e1rmLabel(x.pr),      x.n, "best") +
+          line("Heaviest set", x.pr.heavy, setLabel(x.pr.heavy), x.n, "heavy") +
         "</div>").join("") +
       "<p style='margin:14px 0 0;color:var(--faint);font-size:11.5px;line-height:1.6'>" +
+      "Tap a record to open the session it was set in. " +
       "<b>Best e1RM</b> is the set with the highest estimated one-rep max, Epley: " +
       "weight × (1 + reps ÷ 30). <b>Heaviest set</b> is the most weight you have actually " +
       "moved, no estimate applied — they are often different sets. BW marks a bodyweight set.</p>"
@@ -1574,6 +1927,7 @@ function openBackup(){
 document.addEventListener("keydown", e => {
   if(e.key === "Escape") closeModal();
   if(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  if(tab !== 0 || document.querySelector("[data-scrim]")) return;
   if(e.key === "ArrowLeft"){ view = addDays(view, -1); render(); }
   if(e.key === "ArrowRight"){ view = addDays(view, 1); render(); }
 });
