@@ -183,6 +183,47 @@ html,body{height:100%;overflow:hidden}
 .mrow span{flex:1;font-size:13px;color:var(--ink-2)}
 .mrow select{height:38px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-family:var(--mono);font-size:12.5px;padding:0 6px}
 
+/* ── analysis ──────────────────────────────────────────────── */
+.ana{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 12px 12px;margin-top:14px;box-shadow:var(--shadow)}
+.anah{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.anah h3{margin:0;font-family:var(--disp);font-size:16px;letter-spacing:.05em;text-transform:uppercase}
+.pace{margin-left:auto;font-family:var(--disp);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;border-radius:5px;padding:2px 7px}
+.pace.ok{color:var(--green);border:1px solid var(--green-line)}
+.pace.lag{color:var(--gold);border:1px solid var(--gold-line)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line-soft);border:1px solid var(--line-soft);border-radius:9px;overflow:hidden;margin-bottom:8px}
+.stats>div{background:var(--surface);padding:6px 8px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.stats .lbl{margin:0;font-size:9.5px}
+.stats b{font-family:var(--mono);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chart{position:relative;outline:none;touch-action:pan-y}
+.chart:focus-visible{box-shadow:0 0 0 2px var(--accent);border-radius:6px}
+.chart svg{display:block;width:100%;height:156px;overflow:visible}
+.cg{stroke:var(--line-soft);stroke-width:1}
+.ct,.cl{fill:var(--faint);font-family:var(--mono);font-size:9px}
+.cl{fill:var(--dim)}
+.cline{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.cdot{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.c-trend{stroke:var(--ink-2);stroke-width:2;stroke-linecap:round;opacity:.75}
+.c-target{stroke:var(--faint);stroke-width:1.5;stroke-dasharray:4 3}
+.cx{stroke:var(--ink-2);stroke-width:1}
+.ctip{position:absolute;top:0;background:var(--ink);color:var(--bg);border-radius:7px;padding:4px 8px;pointer-events:none;display:flex;flex-direction:column;white-space:nowrap;box-shadow:var(--shadow)}
+.ctip b{font-family:var(--mono);font-size:13px}
+.ctip span{font-size:11px;opacity:.8}
+.ctable summary{font-family:var(--disp);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);cursor:pointer;margin-top:6px}
+.ctable table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;margin-top:4px}
+.ctable th{text-align:left;font-weight:600;color:var(--dim);font-size:10.5px}
+.ctable td,.ctable th{padding:3px 4px;border-bottom:1px solid var(--line-soft)}
+.msets{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.mrow2{display:grid;grid-template-columns:7.5rem 1fr 2.4rem;align-items:center;gap:8px;font-size:12.5px}
+.mrow2 span{color:var(--ink-2);text-transform:capitalize}
+.mrow2 i{display:block;height:6px;border-radius:0 3px 3px 0;background:var(--accent);opacity:.8;min-width:2px}
+.mrow2 b{font-family:var(--mono);font-size:12px;text-align:right}
+.banner.flag-alert{border-color:var(--red);color:var(--red);background:transparent}
+.badge{margin:6px 12px 0;font-size:12px;border-radius:7px;padding:4px 8px;display:inline-block}
+.badge.b-up{color:var(--green);border:1px solid var(--green-line)}
+.badge.b-hold{color:var(--dim);border:1px solid var(--line)}
+.badge.b-floor{color:var(--red);border:1px solid var(--red)}
+.calc{margin:6px 12px 0;font-family:var(--mono);font-size:12px;color:var(--accent)}
+
 /* tap a record to open the session it was set in */
 button.prcell{text-align:left;font:inherit;border-radius:0}
 button.prcell:not([disabled]):active{background:var(--surface-2)}
@@ -605,8 +646,7 @@ textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)
     <div class="title" style="margin-top:2px"><h1>Analysis</h1></div>
   </div></div>
   <div class="wrap">
-    <div class="restcard" style="margin-top:16px"><div class="big" style="font-size:30px">Soon</div>
-      <p>Trend lines with regression, back-off calculator, progression badges, weekly sets per muscle and mat + lift load.</p></div>
+    <div id="ana"></div>
   </div>
 </section>
 </div>
@@ -1266,6 +1306,7 @@ function render(){
   }
   renderFoot();
   renderFeed();
+  renderAnalysis();
 }
 
 function renderBanner(){
@@ -1339,8 +1380,10 @@ function exHTML(exDef){
         '" data-name="' + esc(a.name) + '">' + esc(a.label) + "</button>").join("") + "</div>" : "") +
     (exDef.uni ? '<div class="alts"><button class="alt' + (sessUni(name) ? " on" : "") + '" data-act="uni">Single-leg</button></div>' : "") +
     prCells(pr) +
+    badgeHTML(exDef) +
     ((exDef.note || exDef.form) ? '<p class="hint">' + esc((exDef.note || "") +
       (exDef.form ? (exDef.note ? " " : "") + "Tap a set number if depth or bar path broke." : "")) + "</p>" : "") +
+    '<p class="calc"' + (calcFor(exDef, view) ? "" : " hidden") + '>' + esc(calcFor(exDef, view)) + "</p>" +
     '<div class="rows">' +
       '<div class="rowhd"><span></span><span>' + S.unit + "</span><span></span><span>reps</span><span>rpe</span><span>last</span></div>" +
       rows +
@@ -1358,6 +1401,19 @@ function exHTML(exDef){
 }
 
 function dayLabel(){ return slotLabel(view); }
+function badgeHTML(exDef){
+  const b = badgeFor(exDef, view);
+  return b ? '<p class="badge b-' + b.kind + '">' + esc(b.text) + "</p>" : "";
+}
+/* Re-run a card's live calculator (top set typed, bodyweight changed). */
+function refreshCalc(exName){
+  const card = document.querySelector('.ex[data-ex="' + CSS.escape(exName) + '"]');
+  const def = exercisesFor(view).find(x => x.name === exName);
+  const el = card && card.querySelector(".calc");
+  if(!el || !def) return;
+  const t = calcFor(def, view);
+  el.textContent = t; el.hidden = !t;
+}
 function sessUni(name){ const s = S.sessions[view]; return !!(s && s.uni && s.uni[name]); }
 
 function addExHTML(){
@@ -1434,6 +1490,7 @@ document.addEventListener("input", e => {
     if(!S.bw || typeof S.bw !== "object") S.bw = {};
     if(v === "") delete S.bw[view]; else S.bw[view] = v;
     const a = document.getElementById("bwavg"); if(a) a.textContent = bwAvgText(view);
+    document.querySelectorAll(".ex").forEach(c => refreshCalc(c.dataset.ex));
     save(true);
     return;
   }
@@ -1449,6 +1506,7 @@ document.addEventListener("input", e => {
        analysis uses it for the lift → BJJ gap. Never for back-filled days. */
     if(view === isoToday()){ const sess = getSession(view, true); if(!sess.t) sess.t = new Date().toISOString(); }
     refreshLive(name);
+    refreshCalc(name);
     save(true);
   }
 });
@@ -1721,6 +1779,412 @@ function setSlot(n){
   sess.dayNum = slotOf(view);
   logChange("day_moved", fmtShort(view) + " logged as " + dayDefFor(view).title, "slot:" + view);
   save(); closeModal(); render();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ANALYSIS — computed in the app, no AI
+   Everything numeric lives here and is deterministic: e1RM, trends,
+   back-offs, progression badges, weekly sets, load, flags. The AI
+   layer (later) only reads a summary of these numbers.
+   ═══════════════════════════════════════════════════════════ */
+
+/* Bodyweight for a date: that day, else the nearest logged day within
+   ±3 days. Null when there is none — never a guessed 70 kg. */
+function bwOn(dateStr){
+  const bw = S.bw || {};
+  for(let k = 0; k <= 3; k++){
+    for(const d of k ? [addDays(dateStr, -k), addDays(dateStr, k)] : [dateStr]){
+      const v = num(bw[d]);
+      if(v !== null && v > 0) return v;
+    }
+  }
+  return null;
+}
+
+/* e1RM of one set. Pull-ups use effective load (bodyweight + belt) and
+   need a bodyweight; RPE, when logged, adds the reps left in reserve
+   (RIR = 10 − RPE) before Epley, so 5 @ 8 ≈ 7 to failure. Sets marked
+   "form broke" don't count. */
+const EFFECTIVE = new Set(["Pullups"]);
+function setE1RM(ex, dateStr, st, beltOnly){
+  if(!st || st.clean === false) return null;
+  const w = num(st.w), r = num(st.r);
+  if(r === null || r <= 0) return null;
+  let load = w;
+  if(EFFECTIVE.has(ex) && !beltOnly){
+    const bw = bwOn(dateStr);
+    if(bw === null) return null;
+    load = bw + (w || 0);
+  }
+  if(load === null || load <= 0) return null;
+  const rpe = num(st.rpe);
+  const rir = rpe !== null && rpe >= 5 && rpe <= 10 ? 10 - rpe : 0;
+  return { e: load * (1 + (r + rir) / 30), load, w, r, rpe, rir };
+}
+function sessionBest(ex, dateStr, beltOnly){
+  const sets = ((S.sessions[dateStr] || {}).ex || {})[ex] || [];
+  let best = null;
+  sets.forEach((st, i) => {
+    const x = setE1RM(ex, dateStr, st, beltOnly);
+    if(x && (!best || x.e > best.e)) best = Object.assign(x, { i, date: dateStr });
+  });
+  return best;
+}
+function e1rmSeries(ex, beltOnly){
+  return Object.keys(S.sessions).sort()
+    .map(d => sessionBest(ex, d, beltOnly)).filter(Boolean);
+}
+
+/* Least squares on (days, e1RM): slope per day. */
+function ols(points){
+  if(points.length < 2) return null;
+  const x0 = points[0].date;
+  const xs = points.map(p => daysBetween(x0, p.date)), ys = points.map(p => p.e);
+  const n = xs.length, mx = xs.reduce((a, b) => a + b) / n, my = ys.reduce((a, b) => a + b) / n;
+  let sxx = 0, sxy = 0;
+  for(let i = 0; i < n; i++){ sxx += (xs[i] - mx) ** 2; sxy += (xs[i] - mx) * (ys[i] - my); }
+  if(sxx === 0) return null;
+  const b = sxy / sxx;
+  return { slope: b, at: d => my + b * (daysBetween(x0, d) - mx) };
+}
+
+/* 4-week window ending at `end`: mean, slope (kg per 4 weeks) from ≥3 points. */
+function trend(series, end){
+  const from = addDays(end, -27);
+  const win = series.filter(p => p.date >= from && p.date <= end);
+  const fit = win.length >= 3 ? ols(win) : null;
+  return {
+    n: win.length, win, fit, from, end,
+    mean: win.length ? win.reduce((a, p) => a + p.e, 0) / win.length : null,
+    slope4: fit ? fit.slope * 28 : null,
+    last: series.length ? series[series.length - 1] : null
+  };
+}
+
+const MAIN_LIFTS = [
+  { ex:"Pullups",     label:"Weighted pull-up", pace:1.25,
+    paceNote:"+1.25 kg / 4 wk ≈ +30 kg in 2 years" },
+  { ex:"Bench Press", label:"Bench press" },
+  { ex:"Squat",       label:"Back squat" }
+];
+
+/* ── progression badges (LiftBJJ rules, keyed by weekday slot) ── */
+const PROGRESSION = {
+  "2:Pullups":     { kind:"double", top:8, rpe:8,   inc:1.25, why:"all sets hit 8" },
+  "2:Bench Press": { kind:"double", top:8, rpe:8,   inc:2.5,  why:"all sets hit 8" },
+  "5:Squat":       { kind:"double", top:8, rpe:7.5, inc:2.5,  why:"all sets hit 8" },
+  "3:Squat":       { kind:"linear", top:5, rpe:7.5, inc:2.5,  why:"4×5 clean", clean:true },
+  "4:Bench Press": { kind:"top",    top:5, rpe:8,   inc:2.5,  why:"top set hit 5" },
+  "6:Pullups":     { kind:"top",    top:5, rpe:8,   inc:1.25, why:"top set hit 5", floor:4 }
+};
+function repTop(target){
+  const m = String(target || "").match(/(\d+)\s*[–-]\s*(\d+)\s*$/) || String(target || "").match(/×\s*(\d+)\s*$/);
+  return m ? +(m[2] || m[1]) : null;
+}
+/* Judge the LAST same-slot session and say what to do today. */
+function badgeFor(exDef, dateStr){
+  const last = lastSession(dateStr, exDef.name);
+  if(!last || !last.same) return null;
+  const prog = programFor(dateStr);
+  const rule = prog.id === "liftbjj-1" ? PROGRESSION[slotOf(dateStr) + ":" + exDef.name] : null;
+  const sets = last.sets.filter(s => num(s.r) !== null);
+  if(!sets.length) return null;
+  const rpes = sets.map(s => num(s.rpe));
+  const noRpe = rpes.some(x => x === null);
+  const rpeOK = lim => rpes.every(x => x === null || x <= lim);
+  const step = inc => "+" + fmtNum(inc) + " " + S.unit;
+  if(rule){
+    const reps = sets.map(s => num(s.r));
+    if(rule.floor && reps[0] < rule.floor)
+      return { kind:"floor", text:"Top set was below the " + rule.floor + "-rep floor last time — lighter top set" };
+    let hit;
+    if(rule.kind === "top")    hit = reps[0] >= rule.top && rpeOK(rule.rpe);
+    if(rule.kind === "double") hit = reps.every(r => r >= rule.top) && rpeOK(rule.rpe);
+    if(rule.kind === "linear") hit = reps.length >= 4 && reps.every(r => r >= rule.top) && rpeOK(rule.rpe) &&
+                                     (!rule.clean || sets.every(s => s.clean !== false));
+    if(hit) return { kind:"up", text: step(rule.inc) + " today — " + rule.why + (noRpe ? " (no RPE logged to confirm)" : " at RPE ≤ " + rule.rpe) };
+    return { kind:"hold", text:"Same weight — last time didn't meet " + rule.why };
+  }
+  /* accessories: double progression against the top of the rep range */
+  const top = repTop(exDef.target);
+  if(!top || exDef.main) return null;
+  if(sets.every(s => num(s.r) >= top)) return { kind:"up", text:"Add the smallest step — every set reached " + top };
+  return null;
+}
+
+/* ── live calculators on the cards ─────────────────────────── */
+function roundTo(v, step){ return Math.round(v / step) * step; }
+function calcFor(exDef, dateStr){
+  if(programFor(dateStr).id !== "liftbjj-1") return "";
+  const slot = slotOf(dateStr), ex = exDef.name;
+  const sets = ((S.sessions[dateStr] || {}).ex || {})[ex] || [];
+  const top = sets[0] || {};
+  const bw = bwOn(dateStr);
+  if(slot === 6 && ex === "Pullups"){
+    const w = num(top.w);
+    if(bw === null) return "Log bodyweight to get back-off loads.";
+    if(w === null) return "Log the top set to get back-off loads.";
+    const at = f => roundTo(f * (bw + w) - bw, 0.5);
+    return "Back-offs: " + fmtNum(at(0.92)) + " to " + fmtNum(at(0.90)) + " " + S.unit + " belt (−8 to −10% of bodyweight + belt)";
+  }
+  if(slot === 4 && ex === "Bench Press"){
+    const w = num(top.w);
+    return w === null ? "Log the top set to get the back-off load." :
+      "Back-offs: " + fmtNum(roundTo(0.9 * w, 1.25)) + " " + S.unit + " (−10%)";
+  }
+  if(slot === 4 && ex === "Pullups"){
+    if(bw === null) return "Log bodyweight to get the speed load.";
+    const t = trend(e1rmSeries("Pullups"), dateStr);
+    if(t.mean === null) return "Speed load needs a few heavy pull-up sessions with bodyweight logged.";
+    const belt = roundTo(0.725 * t.mean - bw, 0.5);
+    return "Speed load: " + (belt > 0 ? "+" + fmtNum(belt) + " " + S.unit : "bodyweight") + " (≈72.5% of 4-week e1RM)";
+  }
+  return "";
+}
+
+/* ── weekly sets per muscle (direct 1.0, indirect 0.5) ──────── */
+const SQUAT_M = { quads:1, glutes:0.5, adductors:0.5, erectors:0.5 };
+const MUSCLES = {
+  "Pullups":{ lats:1, biceps:0.5, upper_back:0.5 },
+  "Bench Press":{ chest:1, triceps:0.5, front_delts:0.5 },
+  "Squat":SQUAT_M, "Squat (Paused)":SQUAT_M, "Squat (Paused Light)":SQUAT_M,
+  "Preacher Curl":{ biceps:1 }, "Hammer Curl":{ biceps:1, forearms:0.5 },
+  "Cable Curls":{ biceps:1 }, "Bayesian Curls":{ biceps:1 },
+  "Tricep Pushdowns":{ triceps:1 }, "Skullcrushers":{ triceps:1 },
+  "Lateral Raises":{ side_delts:1 },
+  "Wide-Bar Cable Row":{ upper_back:1, lats:0.5, rear_delts:0.5, biceps:0.5 },
+  "Straight Bar Low Row":{ upper_back:1, lats:0.5, biceps:0.5 },
+  "Hamstring Curls":{ hamstrings:1 },
+  "Back Extension (Hip Hinge)":{ glutes:1, hamstrings:0.5, erectors:0.5 },
+  "Lumbar Extension":{ erectors:1 },
+  "Hip Abductor":{ abductors:1 }, "Hip Adductor":{ adductors:1 },
+  "Calf Raise":{ calves:1 }, "Cable Ab Crunch":{ abs:1 }
+};
+function weekSets(monday){
+  const out = {};
+  for(let i = 0; i < 7; i++){
+    const s = S.sessions[addDays(monday, i)];
+    if(!s) continue;
+    Object.entries(s.ex || {}).forEach(([ex, sets]) => {
+      const m = MUSCLES[ex];
+      const n = sets.filter(x => x && num(x.r) > 0).length;
+      if(!m || !n) return;
+      Object.entries(m).forEach(([mu, f]) => { out[mu] = (out[mu] || 0) + f * n; });
+    });
+  }
+  return out;
+}
+
+/* ── load: lifting = hard sets × RPE (7.5 when unlogged), mats = min × RPE ── */
+function liftLoad(dateStr){
+  const s = S.sessions[dateStr];
+  if(!s) return 0;
+  let a = 0;
+  Object.values(s.ex || {}).forEach(sets => sets.forEach(x => {
+    if(x && num(x.r) > 0){ const r = num(x.rpe); a += (r !== null ? r : 7.5); }
+  }));
+  return Math.round(a);
+}
+function matLoad(dateStr){ return entriesOn(dateStr).reduce((a, e) => a + (entryLoad(e) || 0), 0); }
+function loadWindow(end, days, f){ let a = 0; for(let i = 0; i < days; i++) a += f(addDays(end, -i)); return a; }
+function loads(end){
+  const acute = { lift: loadWindow(end, 7, liftLoad), mat: loadWindow(end, 7, matLoad) };
+  const chronic = { lift: loadWindow(end, 28, liftLoad) / 4, mat: loadWindow(end, 28, matLoad) / 4 };
+  const ratio = (a, c) => c > 0 ? a / c : null;
+  return { acute, chronic,
+    acwr_total: ratio(acute.lift + acute.mat, chronic.lift + chronic.mat),
+    acwr_mat: ratio(acute.mat, chronic.mat) };
+}
+
+/* ── bodyweight trend ─────────────────────────────────────── */
+function bwTrend(end){
+  const pts = [];
+  for(let i = 27; i >= 0; i--){ const d = addDays(end, -i), v = num((S.bw || {})[d]); if(v !== null) pts.push({ date:d, e:v }); }
+  const fit = pts.length >= 4 ? ols(pts) : null;
+  return { avg7: bwAvg(end, 7), perWeek: fit ? fit.slope * 7 : null, n: pts.length };
+}
+
+/* ── flags: deterministic triggers for triage ─────────────── */
+function flags(end){
+  const out = [];
+  MAIN_LIFTS.forEach(L => {
+    const s = e1rmSeries(L.ex).filter(p => p.date <= end);
+    if(s.length < 5) return;
+    const a = s[s.length - 2], b = s[s.length - 1];
+    const before = s.filter(p => p.date < a.date && p.date >= addDays(a.date, -28));
+    if(before.length < 3) return;
+    const m = before.reduce((x, p) => x + p.e, 0) / before.length;
+    if(a.e < 0.95 * m && b.e < 0.95 * m)
+      out.push({ code:"e1rm_drop_2x", severity:"warn", text: L.label + ": two sessions in a row more than 5% under the 4-week mean (" + fmtNum(Math.round(m)) + ")." });
+  });
+  const heavy = Object.keys(S.sessions).sort().filter(d => d <= end && programFor(d).id === "liftbjj-1" && slotOf(d) === 6)
+    .map(d => (((S.sessions[d].ex || {}).Pullups || [])[0] || {})).filter(x => num(x.r) !== null).slice(-3);
+  if(heavy.filter(x => num(x.r) < 4).length >= 2)
+    out.push({ code:"pullup_floor_breach", severity:"warn", text:"Heavy pull-up top set fell below 4 reps in 2 of the last 3 Saturdays." });
+  const wk = mondayOf(end), prev = addDays(wk, -7), prev2 = addDays(wk, -14);
+  const ci = S.checkins || {};
+  JOINTS.forEach(([k, label]) => {
+    const recent = [ci[wk], ci[prev]].map(c => c ? num(c[k]) : null);
+    const older  = [ci[prev], ci[prev2]].map(c => c ? num(c[k]) : null);
+    if((recent[0] >= 3 && recent[1] >= 3) || (older[0] >= 3 && older[1] >= 3))
+      out.push({ code:"joint_tripwire", severity:"alert", text: label + " pain ≥ 3/10 in warm-ups two weeks running." });
+  });
+  const L = loads(end);
+  if(L.acwr_total !== null && L.acwr_total >= 1.5 && L.chronic.lift + L.chronic.mat > 0)
+    out.push({ code:"acwr_spike", severity:"warn", text:"Training load this week is " + L.acwr_total.toFixed(2) + "× the 4-week average." });
+  return out;
+}
+
+/* ── chart: one series, trend line, optional target pace ──── */
+const CHARTS = {};
+function niceStep(range){
+  const raw = range / 3, steps = [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100];
+  return steps.find(s => s >= raw) || 100;
+}
+function chartHTML(id, pts, T, pace){
+  if(!pts.length) return '<p class="empty">No data yet.</p>';
+  const W = 340, H = 156, L = 34, R = 46, TOP = 10, B = 22;
+  const x0d = pts[0].date, span = Math.max(1, daysBetween(x0d, pts[pts.length - 1].date));
+  const lines = [];
+  if(T.fit){
+    lines.push({ k:"trend", a:{ d:T.win[0].date, v:T.fit.at(T.win[0].date) }, b:{ d:T.win[T.win.length - 1].date, v:T.fit.at(T.win[T.win.length - 1].date) } });
+    if(pace){
+      const a = { d:T.win[0].date, v:T.fit.at(T.win[0].date) };
+      const days = daysBetween(a.d, T.win[T.win.length - 1].date);
+      lines.push({ k:"target", a, b:{ d:T.win[T.win.length - 1].date, v:a.v + pace * days / 28 } });
+    }
+  }
+  const vals = pts.map(p => p.e).concat(lines.flatMap(l => [l.a.v, l.b.v]));
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if(hi - lo < 4){ lo -= 2; hi += 2; }
+  const st = niceStep(hi - lo);
+  lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st;
+  const sx = d => L + daysBetween(x0d, d) / span * (W - L - R);
+  const sy = v => TOP + (hi - v) / (hi - lo) * (H - TOP - B);
+  let g = "";
+  for(let v = lo; v <= hi + 1e-9; v += st){
+    g += '<line class="cg" x1="' + L + '" x2="' + (W - R) + '" y1="' + sy(v).toFixed(1) + '" y2="' + sy(v).toFixed(1) + '"/>' +
+         '<text class="ct" x="' + (L - 5) + '" y="' + (sy(v) + 3).toFixed(1) + '" text-anchor="end">' + fmtNum(v) + "</text>";
+  }
+  g += '<text class="ct" x="' + L + '" y="' + (H - 6) + '">' + fmtShort(pts[0].date) + "</text>" +
+       '<text class="ct" x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + fmtShort(pts[pts.length - 1].date) + "</text>";
+  lines.forEach(l => {
+    g += '<line class="c-' + l.k + '" x1="' + sx(l.a.d).toFixed(1) + '" y1="' + sy(l.a.v).toFixed(1) + '" x2="' + sx(l.b.d).toFixed(1) + '" y2="' + sy(l.b.v).toFixed(1) + '"/>' +
+         '<text class="cl" x="' + (sx(l.b.d) + 5).toFixed(1) + '" y="' + (sy(l.b.v) + 3).toFixed(1) + '">' + l.k + "</text>";
+  });
+  g += '<polyline class="cline" points="' + pts.map(p => sx(p.date).toFixed(1) + "," + sy(p.e).toFixed(1)).join(" ") + '"/>';
+  g += pts.map(p => '<circle class="cdot" r="4" cx="' + sx(p.date).toFixed(1) + '" cy="' + sy(p.e).toFixed(1) + '"/>').join("");
+  g += '<line class="cx" id="' + id + '-x" y1="' + TOP + '" y2="' + (H - B) + '" x1="-9" x2="-9"/>';
+  CHARTS[id] = { pts, xs: pts.map(p => sx(p.date)), W };
+  return '<div class="chart" data-chart="' + id + '" tabindex="0" role="img" aria-label="e1RM over time">' +
+    '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none">' + g + "</svg>" +
+    '<div class="ctip" id="' + id + '-tip" hidden></div></div>';
+}
+function tipLine(p){
+  return { v: fmtNum(Math.round(p.e * 10) / 10), sub: fmtShort(p.date) + " · " +
+    (EFFECTIVE.has(p.ex) && p.load !== p.w ? fmtNum(p.load) + " total (" + (p.w > 0 ? "+" + fmtNum(p.w) : "BW") + ")" : fmtNum(p.load)) +
+    " × " + p.r + (p.rpe !== null ? " @" + fmtNum(p.rpe) : "") };
+}
+function showTip(id, i){
+  const c = CHARTS[id]; if(!c) return;
+  i = Math.max(0, Math.min(c.pts.length - 1, i));
+  c.cur = i;
+  const x = document.getElementById(id + "-x"), tip = document.getElementById(id + "-tip");
+  if(!x || !tip) return;
+  x.setAttribute("x1", c.xs[i]); x.setAttribute("x2", c.xs[i]);
+  const t = tipLine(c.pts[i]);
+  tip.textContent = "";
+  const b = document.createElement("b"); b.textContent = t.v + " e1RM";
+  const sp = document.createElement("span"); sp.textContent = t.sub;
+  tip.append(b, sp);
+  tip.hidden = false;
+  tip.style.left = Math.min(70, Math.max(0, c.xs[i] / c.W * 100 - 15)) + "%";
+}
+function hideTip(id){
+  const x = document.getElementById(id + "-x"), tip = document.getElementById(id + "-tip");
+  if(x){ x.setAttribute("x1", -9); x.setAttribute("x2", -9); }
+  if(tip) tip.hidden = true;
+}
+function nearestIdx(id, clientX, el){
+  const c = CHARTS[id], r = el.getBoundingClientRect();
+  if(!c || !r.width) return 0;
+  const sx = (clientX - r.left) / r.width * c.W;
+  let best = 0;
+  c.xs.forEach((x, i) => { if(Math.abs(x - sx) < Math.abs(c.xs[best] - sx)) best = i; });
+  return best;
+}
+["pointermove", "pointerdown"].forEach(ev => document.addEventListener(ev, e => {
+  const el = e.target.closest && e.target.closest(".chart");
+  if(el) showTip(el.dataset.chart, nearestIdx(el.dataset.chart, e.clientX, el));
+}));
+document.addEventListener("pointerout", e => {
+  const el = e.target.closest && e.target.closest(".chart");
+  if(el && !el.contains(e.relatedTarget)) hideTip(el.dataset.chart);
+});
+document.addEventListener("keydown", e => {
+  const el = document.activeElement && document.activeElement.closest && document.activeElement.closest(".chart");
+  if(!el || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+  e.stopPropagation(); e.preventDefault();
+  const c = CHARTS[el.dataset.chart];
+  showTip(el.dataset.chart, (c.cur ?? c.pts.length) + (e.key === "ArrowLeft" ? -1 : 1));
+}, true);
+
+/* ── the Analysis tab ─────────────────────────────────────── */
+function liftBlockHTML(L, end){
+  let series = e1rmSeries(L.ex).map(p => Object.assign(p, { ex:L.ex }));
+  let beltNote = "";
+  if(EFFECTIVE.has(L.ex) && !series.length){
+    series = e1rmSeries(L.ex, true).map(p => Object.assign(p, { ex:L.ex }));
+    beltNote = "Belt weight only — log morning bodyweight so pull-ups count your whole body.";
+  }
+  const shown = series.filter(p => p.date >= addDays(end, -119));
+  const T = trend(series, end);
+  const fmt = v => v === null ? "—" : fmtNum(Math.round(v * 10) / 10);
+  const slope = T.slope4 === null ? "—" : (T.slope4 >= 0 ? "+" : "") + T.slope4.toFixed(1) + " / 4 wk";
+  const pace = L.pace && T.slope4 !== null ? (T.slope4 >= L.pace ? "on pace" : "behind pace") : "";
+  const id = "ch-" + L.ex.replace(/\W+/g, "");
+  return '<section class="ana">' +
+    '<div class="anah"><h3>' + esc(L.label) + "</h3>" + (pace ? '<span class="pace ' + (pace === "on pace" ? "ok" : "lag") + '">' + pace + "</span>" : "") + "</div>" +
+    '<div class="stats">' +
+      '<div><span class="lbl">Latest e1RM</span><b>' + fmt(T.last && T.last.e) + "</b></div>" +
+      '<div><span class="lbl">4-wk mean</span><b>' + fmt(T.mean) + "</b></div>" +
+      '<div><span class="lbl">Trend</span><b>' + slope + "</b></div></div>" +
+    (beltNote ? '<p class="hint" style="padding:0 0 6px">' + beltNote + "</p>" : "") +
+    chartHTML(id, shown, T, L.pace && !beltNote ? L.pace : null) +
+    '<p class="aimeta">' + (T.n < 3 ? "Trend needs 3+ sessions in the last 4 weeks (" + T.n + " so far). " : "") +
+      (L.paceNote ? "Target pace " + L.paceNote + ". " : "") + "e1RM = load × (1 + (reps + RIR) ÷ 30), RIR from RPE when logged.</p>" +
+    (shown.length ? '<details class="ctable"><summary>Table</summary><table><tr><th>Date</th><th>Set</th><th>e1RM</th></tr>' +
+      shown.slice().reverse().map(p => { const t = tipLine(p); return "<tr><td>" + fmtShort(p.date) + "</td><td>" + esc(t.sub.split(" · ")[1]) + "</td><td>" + t.v + "</td></tr>"; }).join("") +
+      "</table></details>" : "") +
+  "</section>";
+}
+
+function renderAnalysis(){
+  const box = document.getElementById("ana");
+  if(!box) return;
+  const end = isoToday();
+  const F = flags(end), Ld = loads(end), BW = bwTrend(end), mon = mondayOf(end);
+  const sets = Object.entries(weekSets(mon)).sort((a, b) => b[1] - a[1]);
+  const r2 = v => v === null ? "—" : v.toFixed(2);
+  box.innerHTML =
+    (F.length ? F.map(f => '<div class="banner flag-' + f.severity + '"><b>' + (f.severity === "alert" ? "⚠ " : "") + esc(f.text) + "</b></div>").join("")
+              : '<p class="aimeta" style="margin:14px 2px 0">No flags. Flags appear when a lift drops two sessions running, the pull-up floor is missed, a joint stays sore, or load spikes.</p>') +
+    MAIN_LIFTS.map(L => liftBlockHTML(L, end)).join("") +
+    '<section class="ana"><div class="anah"><h3>This week</h3><span class="aimeta">from ' + fmtShort(mon) + "</span></div>" +
+      '<div class="stats">' +
+        '<div><span class="lbl">Bodyweight 7-d</span><b>' + (BW.avg7 === null ? "—" : fmtNum(Math.round(BW.avg7 * 10) / 10)) + "</b></div>" +
+        '<div><span class="lbl">BW trend</span><b>' + (BW.perWeek === null ? "—" : (BW.perWeek >= 0 ? "+" : "") + BW.perWeek.toFixed(2) + " / wk") + "</b></div>" +
+        '<div><span class="lbl">Load ratio</span><b>' + r2(Ld.acwr_total) + "</b></div></div>" +
+      '<div class="stats">' +
+        '<div><span class="lbl">Lift load 7-d</span><b>' + Ld.acute.lift + "</b></div>" +
+        '<div><span class="lbl">Mat load 7-d</span><b>' + Ld.acute.mat + "</b></div>" +
+        '<div><span class="lbl">Mat ratio</span><b>' + r2(Ld.acwr_mat) + "</b></div></div>" +
+      '<p class="aimeta">Load: lifting = hard sets × RPE (7.5 when not logged); mats = minutes × session RPE. Ratio = last 7 days ÷ 4-week weekly average.</p>' +
+      '<span class="lbl" style="margin-top:10px">Sets per muscle (direct 1, indirect ½)</span>' +
+      (sets.length ? '<div class="msets">' + sets.map(([m, n]) =>
+          '<div class="mrow2"><span>' + esc(m.replace(/_/g, " ")) + '</span><i style="width:' + Math.min(100, n / 20 * 100) + '%"></i><b>' + fmtNum(n) + "</b></div>").join("") + "</div>"
+        : '<p class="empty">No sets logged this week yet.</p>') +
+    "</section>";
 }
 
 /* ═══════════════════════════════════════════════════════════

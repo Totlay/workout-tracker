@@ -88,11 +88,50 @@ analysis as unknown rather than guessed.
 The CSV gains `rpe, clean, single_leg, bodyweight` at the **end**, so older
 imports keep their column positions.
 
+## Analysis (computed in the app)
+
+Everything numeric is deterministic and offline; the AI layer only ever reads
+a summary of it.
+
+- **e1RM** = load × (1 + (reps + RIR) ÷ 30), with RIR = 10 − RPE when RPE is
+  logged (plain Epley otherwise). Sets marked "form broke" don't count.
+  **Pull-ups use effective load** = bodyweight + belt, with bodyweight taken
+  from that day or the nearest logged day within ±3 days. With no bodyweight
+  there is no pull-up e1RM; it never assumes a weight. The chart falls back to
+  belt-only, labelled as such.
+- **Trend**: least-squares slope over the last 28 days (≥3 sessions),
+  reported per 4 weeks, plus the 4-week mean. Pull-ups also draw a target-pace
+  line (+1.25 kg / 4 wk).
+- **Charts**: inline SVG, one series each, trend line and dashed target
+  labelled directly, a crosshair tooltip (pointer, or arrow keys when focused)
+  and a table view.
+- **Calculators on the cards** (LiftBJJ 1):
+  - Sat pull-up back-offs: 0.92 to 0.90 × (BW + top belt) − BW, to 0.5 kg.
+  - Thu bench back-offs: 0.9 × top, to 1.25 kg.
+  - Thu speed pull-ups: 0.725 × 4-week effective e1RM − BW.
+- **Progression badges** judge the last same-day session (`PROGRESSION` table):
+  - Tue pull-ups / Tue bench: all sets 8 @ ≤ 8 → +1.25 / +2.5.
+  - Wed squat: 4×5 clean @ ≤ 7.5 → +2.5.
+  - Fri squat: all sets 8 @ ≤ 7.5 → +2.5.
+  - Thu bench / Sat pull-ups: top set 5 @ ≤ 8 → +2.5 / +1.25.
+  - Sat pull-ups also flag a top set under 4 reps.
+  - Accessories step up when every set reaches the top of the rep range.
+  - Missing RPE still passes on reps, but is marked unconfirmed.
+- **Weekly sets per muscle** (direct 1, indirect ½) from `MUSCLES`. Both
+  back-extension variants count toward the same muscles.
+- **Load**: lifting = hard sets × RPE (7.5 when unlogged); mats = minutes ×
+  session RPE. Ratio = last 7 days ÷ 4-week weekly average (total and mat).
+- **Flags**:
+  - Two sessions in a row more than 5% under the prior 4-week mean.
+  - Saturday pull-up top set under 4 reps in 2 of the last 3 Saturdays.
+  - A joint ≥ 3/10 two check-in weeks running.
+  - Load ratio ≥ 1.5.
+
 ## Tabs
 
 Three pages in a horizontal scroll-snap strip: **Lift · BJJ · Analysis**.
 Swipe between them or tap the bottom bar. Each page scrolls on its own, so
-every tab keeps its place. Analysis is a placeholder for the computed trends.
+every tab keeps its place.
 
 ## BJJ journal
 
