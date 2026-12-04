@@ -88,36 +88,40 @@ guessed from the program day (`matType`: Mon No-Gi, Wed Gi, Sun Open Mat).
 and closed with nothing typed is dropped. Mat days on the Lift tab open the
 day's entry directly.
 
-## AI: structuring the journal (Gemini or Claude)
+## AI: structuring the journal and analysis
 
-Two buttons, both optional, both using your own API key. Setup picks the
-provider; **Gemini is the default** because it has a free tier.
+Optional, using your own API key. Setup picks the provider and, for Gemini,
+the model per task: **entries** (structuring one journal entry) and **deep**
+(game reviews, later the lift analysis).
 
 | Button | What it sends | What comes back |
 | --- | --- | --- |
 | **Structure with …** (in an entry) | That entry's text, class, minutes, RPE, date | Summary, techniques, what worked, problems, takeaways, next focus, questions, all as JSON tied to a fixed list of positions |
 | **Run game review** (BJJ tab) | Up to 40 entries from the last six weeks, raw text plus any structured version | Overview, recurring problems with dates, strengths, 1–3 focus areas with drills, questions for a coach |
 
-| | Gemini (default) | Claude |
-| --- | --- | --- |
-| Model | `gemini-3.8-flash` | `claude-opus-5-5` |
-| SDK (vendored, official) | `@google/genai` 3.7.0 → `vendor/google-genai.js` | `@anthropic-ai/sdk` 1.17.0 → `vendor/anthropic-sdk.js` |
-| Call | Interactions API, `response_format` JSON schema, `store: false` | Messages API, `output_config.format` JSON schema, `fallbacks: "default"` |
-| Depth | `thinking_level` medium (entry) / high (review) | `effort` medium / high |
-| Key | `aistudio.google.com/apikey` | `console.anthropic.com` |
-| Cost | Free within the daily quota. **On the free tier Google may use what you send to improve its products**; on a paid key it doesn't | A few cents per use |
+| | Gemini (Vertex), default | Gemini (AI Studio) | Claude |
+| --- | --- | --- | --- |
+| Default models | entries `gemini-3.8-flash`, deep `gemini-4-carbon` | `gemini-3.8-flash` for both | `claude-opus-5-5` |
+| Choosable | Flash, Hydrogen, Neon, Carbon | same list (non-Flash need a prepaid project) | — |
+| SDK (vendored, official) | `@google/genai` 3.7.0, Vertex mode | `@google/genai` 3.7.0 | `@anthropic-ai/sdk` 1.17.0 |
+| Call | `models.generateContent`, `responseJsonSchema`, `thinkingConfig.thinkingLevel` | Interactions API, `response_format` schema, `store: false` | Messages API, `output_config.format`, `fallbacks: "default"` |
+| Billing | Google Cloud billing account (credits first); not used for training | Free tier: Flash, may be used to improve Google's products. Paid tiers are prepaid in AI Studio. | Anthropic account |
+| Key | Cloud console → Gemini Platform → API keys (an auth key bound to a service account with **Agent Platform User**) | `aistudio.google.com/apikey` | `console.anthropic.com` |
 
-- Both SDKs are loaded only on first use. Both share the same prompts and
-  schemas, and their HTTP errors map through one table (`httpErrorKind`).
-- Each provider's key lives in its own `localStorage` slot
-  (`mesocycle.key.gemini`, `mesocycle.apikey`), and the provider choice in
-  `mesocycle.aiprovider`. None of it is in app state, so none of it is ever
-  in a backup, an export or this repo.
+- Every call goes through `callAI({ task, system, user, schema, effort, maxTokens })`.
+  Effort is `low`/`medium`/`high` (entry: medium, deep: high). Output
+  budget defaults to 16k tokens because thinking counts against it; you pay
+  only for tokens used.
+- Vertex has no Interactions API (it returns 404 there), hence `generateContent`.
+  Blocked prompts (`promptFeedback.blockReason`) and safety finishes count as
+  refusals, and `MAX_TOKENS` as a cut-off.
+- Keys live in their own `localStorage` slots (`mesocycle.key.vertex`,
+  `mesocycle.key.gemini`, `mesocycle.apikey`). Provider and models live in
+  `mesocycle.aiprovider` and `mesocycle.aimodels.<provider>`. None of it is in
+  app state, so it is never in a backup, an export or this repo.
 - Results are stored next to the raw text (`entry.ai`, `S.reviews`, last 5)
-  and never replace it. An entry whose text changed after structuring is
-  flagged so you can re-run it.
-- Position counts over the last 30 days are computed locally from structured
-  entries; no API call.
+  and never replace it.
+- Position counts over the last 30 days are computed locally; no API call.
 
 To rebuild a bundle: `npm i <package> esbuild`, then
 `npx esbuild entry.js --bundle --minify --keep-names --platform=browser --format=iife --global-name=<GoogleGenAISDK|AnthropicSDK> --outfile=vendor/<file>.js`,

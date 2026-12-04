@@ -177,6 +177,11 @@ html,body{height:100%;overflow:hidden}
 .jpos{display:flex;flex-wrap:wrap;gap:4px}
 .jnext{font-size:12.5px;color:var(--accent)}
 .poscount .chips{gap:4px}
+.seg.seg3{grid-template-columns:repeat(3,1fr)}
+.seg.seg3 button{font-family:var(--disp);font-size:11.5px;letter-spacing:.04em;padding:0 4px}
+.mrow{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.mrow span{flex:1;font-size:13px;color:var(--ink-2)}
+.mrow select{height:38px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-family:var(--mono);font-size:12.5px;padding:0 6px}
 
 /* tap a record to open the session it was set in */
 button.prcell{text-align:left;font:inherit;border-radius:0}
@@ -1749,23 +1754,41 @@ function jumpTo(dateStr, exName, setIdx){
    Each provider's official SDK is vendored under vendor/ and loaded
    only the first time you press an AI button.
    ═══════════════════════════════════════════════════════════ */
-/* Two providers, same prompts and schemas. Gemini is the default (free
-   tier); Claude stays available. Each has its own key slot, and the
-   choice is a device setting — none of it lives in S. */
+/* Three providers, same prompts and schemas. Gemini via Vertex is the
+   default: it bills the Google Cloud account (credits first) and unlocks
+   the bigger Gemini models. Each provider has its own key slot; the
+   choice and the per-task models are device settings — none of it
+   lives in S.
+
+   Tasks: "entry" structures one journal entry (cheap and fast);
+   "deep" is anything that needs judgement — game reviews now, lift
+   analysis later. */
+const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"];
 const AI_PROVIDERS = {
-  gemini: { id:"gemini", name:"Gemini", model:"gemini-3.8-flash", keyStore:"mesocycle.key.gemini",
-            lib:"vendor/google-genai.js", global:"GoogleGenAISDK", keyHint:"AQ.… or AIza…",
-            keyUrl:"aistudio.google.com/apikey" },
-  claude: { id:"claude", name:"Claude", model:"claude-opus-5-5", keyStore:"mesocycle.apikey",
-            lib:"vendor/anthropic-sdk.js", global:"AnthropicSDK", keyHint:"sk-ant-…",
-            keyUrl:"console.anthropic.com" }
+  vertex: { id:"vertex", name:"Gemini (Vertex)", short:"Gemini", vendor:"Google Cloud", keyStore:"mesocycle.key.vertex",
+            lib:"vendor/google-genai.js", global:"GoogleGenAISDK", keyHint:"AQ.…", keyRe:/^(AQ\.|AIza)/,
+            keyUrl:"console.cloud.google.com → Gemini Platform → API keys",
+            models:GEMINI_MODELS, defaults:{ entry:"gemini-3.8-flash", deep:"gemini-4-carbon" },
+            note:"Billed to your Google Cloud billing account — credits are used first. Not used to train Google's models." },
+  gemini: { id:"gemini", name:"Gemini (AI Studio)", short:"Gemini", vendor:"Google", keyStore:"mesocycle.key.gemini",
+            lib:"vendor/google-genai.js", global:"GoogleGenAISDK", keyHint:"AQ.… or AIza…", keyRe:/^(AIza|AQ\.)/,
+            keyUrl:"aistudio.google.com/apikey",
+            models:GEMINI_MODELS, defaults:{ entry:"gemini-3.8-flash", deep:"gemini-3.8-flash" },
+            note:"<b>Free tier:</b> Flash only, and Google may use what you send to improve its products. " +
+                 "A paid (prepaid) AI Studio project unlocks the other models and isn't used for training." },
+  claude: { id:"claude", name:"Claude", short:"Claude", vendor:"Anthropic", keyStore:"mesocycle.apikey",
+            lib:"vendor/anthropic-sdk.js", global:"AnthropicSDK", keyHint:"sk-ant-…", keyRe:/^sk-ant-/,
+            keyUrl:"console.anthropic.com",
+            models:["claude-opus-5-5"], defaults:{ entry:"claude-opus-5-5", deep:"claude-opus-5-5" },
+            note:"Each use costs a few cents on your Anthropic account." }
 };
 const PROVIDER_STORE = "mesocycle.aiprovider";
+const MODELS_STORE   = "mesocycle.aimodels.";
 
 function provider(){
   let id = null;
   try{ id = localStorage.getItem(PROVIDER_STORE); }catch(_){}
-  return AI_PROVIDERS[id] || AI_PROVIDERS.gemini;
+  return AI_PROVIDERS[id] || AI_PROVIDERS.vertex;
 }
 function setProvider(id){ try{ localStorage.setItem(PROVIDER_STORE, id); }catch(_){} }
 function apiKey(p){ p = p || provider(); try{ return localStorage.getItem(p.keyStore) || ""; }catch(_){ return ""; } }
@@ -1774,47 +1797,100 @@ function setApiKey(k, p){
   try{ k ? localStorage.setItem(p.keyStore, k) : localStorage.removeItem(p.keyStore); return true; }
   catch(_){ return false; }
 }
+/* The model a provider uses for a task: the saved pick if it is still one
+   of the provider's models, else the provider's default. */
+function savedModels(p){
+  try{ return JSON.parse(localStorage.getItem(MODELS_STORE + p.id) || "{}") || {}; }catch(_){ return {}; }
+}
+function modelFor(task, p){
+  p = p || provider();
+  const saved = savedModels(p);
+  return p.models.includes(saved[task]) ? saved[task] : p.defaults[task];
+}
+function setModelFor(task, model, p){
+  p = p || provider();
+  const saved = savedModels(p);
+  saved[task] = model;
+  try{ localStorage.setItem(MODELS_STORE + p.id, JSON.stringify(saved)); }catch(_){}
+}
 
 const sdkPromises = {};
 function loadSDK(p){
   const ready = () => window[p.global];
   if(ready()) return Promise.resolve(ready());
-  if(!sdkPromises[p.id]) sdkPromises[p.id] = new Promise((resolve, reject) => {
+  if(!sdkPromises[p.lib]) sdkPromises[p.lib] = new Promise((resolve, reject) => {
     const s = document.createElement("script");
     s.src = p.lib;
     s.onload  = () => ready() ? resolve(ready()) : reject(Object.assign(new Error("sdk"), { kind:"sdk" }));
-    s.onerror = () => { delete sdkPromises[p.id]; reject(Object.assign(new Error("sdk"), { kind:"sdk" })); };
+    s.onerror = () => { delete sdkPromises[p.lib]; reject(Object.assign(new Error("sdk"), { kind:"sdk" })); };
     document.head.appendChild(s);
   });
-  return sdkPromises[p.id];
+  return sdkPromises[p.lib];
 }
 
-/* effort: "medium" for one entry, "high" for a review. Both providers
-   get structured JSON back against the same schema. */
+/* req: { task, system, user, schema, effort, maxTokens }. effort is
+   "low" | "medium" | "high". Every provider returns JSON against the
+   same schema. Thinking counts against maxTokens, hence the generous
+   default — you pay only for tokens actually used. */
 async function callAI(req){
   const p = provider();
   if(!apiKey(p)) throw Object.assign(new Error("no key"), { kind:"nokey" });
-  const out = p.id === "claude" ? await callClaude(p, req) : await callGemini(p, req);
+  const r = Object.assign({ task:"entry", maxTokens:16000 }, req, { model: modelFor(req.task || "entry", p) });
+  const out = p.id === "claude" ? await callClaude(p, r)
+            : p.id === "vertex" ? await callVertex(p, r)
+            : await callGemini(p, r);
   let data;
   try{ data = JSON.parse(out.text); }
   catch(_){ throw Object.assign(new Error("parse"), { kind:"parse" }); }
-  return { data, model: out.model || p.model };
+  return { data, model: out.model || r.model };
+}
+
+/* Gemini on Vertex — official @google/genai SDK in Vertex mode. Vertex
+   has no Interactions API, so this is the classic generateContent call. */
+async function callVertex(p, { system, user, schema, effort, model, maxTokens }){
+  const sdk = await loadSDK(p);
+  const ai = new sdk.GoogleGenAI({ vertexai:true, apiKey: apiKey(p) });
+  let res;
+  try{
+    res = await ai.models.generateContent({
+      model,
+      contents: user,
+      config: {
+        systemInstruction: system,
+        responseMimeType: "application/json",
+        responseJsonSchema: schema,
+        maxOutputTokens: maxTokens,
+        thinkingConfig: { thinkingLevel: String(effort || "medium").toUpperCase() }
+      }
+    });
+  }catch(err){
+    throw Object.assign(err, { kind: httpErrorKind(err) });
+  }
+  if(res.promptFeedback && res.promptFeedback.blockReason)
+    throw Object.assign(new Error(res.promptFeedback.blockReason), { kind:"refusal" });
+  const fin = res.candidates && res.candidates[0] && res.candidates[0].finishReason;
+  if(fin === "MAX_TOKENS") throw Object.assign(new Error("truncated"), { kind:"truncated" });
+  if(/SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION|MODEL_ARMOR/.test(fin || ""))
+    throw Object.assign(new Error(fin), { kind:"refusal" });
+  const text = res.text;
+  if(!text) throw Object.assign(new Error("empty"), { kind:"parse" });
+  return { text, model: res.modelVersion || model };
 }
 
 /* Gemini — official @google/genai SDK, Interactions API. store:false so
    the interaction is not kept server-side for follow-ups. */
-async function callGemini(p, { system, user, schema, effort }){
+async function callGemini(p, { system, user, schema, effort, model, maxTokens }){
   const sdk = await loadSDK(p);
   const ai = new sdk.GoogleGenAI({ apiKey: apiKey(p) });
   let res;
   try{
     res = await ai.interactions.create({
-      model: p.model,
+      model,
       input: user,
       system_instruction: system,
       store: false,
       response_format: { type:"text", mime_type:"application/json", schema },
-      generation_config: { thinking_level: effort, max_output_tokens: 16000 }
+      generation_config: { thinking_level: effort, max_output_tokens: maxTokens }
     });
   }catch(err){
     throw Object.assign(err, { kind: httpErrorKind(err) });
@@ -1828,20 +1904,20 @@ async function callGemini(p, { system, user, schema, effort }){
     throw Object.assign(new Error(msg || res.status), { kind: blocked ? "refusal" : "api" });
   }
   if(!res.output_text) throw Object.assign(new Error("empty"), { kind:"parse" });
-  return { text: res.output_text, model: typeof res.model === "string" ? res.model : p.model };
+  return { text: res.output_text, model: typeof res.model === "string" ? res.model : model };
 }
 
 /* Claude — official @anthropic-ai/sdk. Opus 5.5 always thinks; effort sets
    how hard. Server-side fallbacks retry a false-positive safety decline
    (grappling talk is full of chokes and breaks) on another model. */
-async function callClaude(p, { system, user, schema, effort }){
+async function callClaude(p, { system, user, schema, effort, model, maxTokens }){
   const Anthropic = (await loadSDK(p)).default;
   const client = new Anthropic({ apiKey: apiKey(p), dangerouslyAllowBrowser:true, maxRetries:2 });
   let res;
   try{
     res = await client.beta.messages.create({
-      model: p.model,
-      max_tokens: 16000,
+      model,
+      max_tokens: maxTokens,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       output_config: { effort, format: { type:"json_schema", schema } },
@@ -1881,7 +1957,7 @@ function aiErrorText(err){
     case "auth":      return "The " + p.name + " API key was rejected. Check it in Setup.";
     case "pay":       return "No credit left on this " + p.name + " account.";
     case "perm":      return "This key isn't allowed to do that: " + why;
-    case "model":     return "Model " + p.model + " wasn't found for this key.";
+    case "model":     return "That model isn't available for this key: " + why;
     case "rate":      return "Rate or daily limit reached — wait and try again" + (p.id === "gemini" ? " (free daily quota resets at midnight Pacific)." : ".");
     case "server":    return p.name + " is overloaded right now — try again shortly.";
     case "bad":       return "Request rejected: " + why;
@@ -1969,7 +2045,7 @@ async function structureEntry(e){
   const meta = [e.type, num(e.min) !== null ? e.min + " min" : null, num(e.rpe) !== null ? "session RPE " + e.rpe : null, e.date]
     .filter(Boolean).join(" · ");
   const { data, model } = await callAI({
-    system: ENTRY_SYSTEM, schema: ENTRY_SCHEMA, effort: "medium",
+    task: "entry", system: ENTRY_SYSTEM, schema: ENTRY_SCHEMA, effort: "medium",
     user: "Session: " + meta + "\n\nJournal entry:\n" + (e.text || "").trim()
   });
   e.ai = { at: new Date().toISOString(), model, src: hashText(e.text || ""), data };
@@ -1993,7 +2069,7 @@ async function runReview(){
     structured: e.ai && !entryAiStale(e) ? e.ai.data : null
   }));
   const { data, model } = await callAI({
-    system: REVIEW_SYSTEM, schema: REVIEW_SCHEMA, effort: "high",
+    task: "deep", system: REVIEW_SYSTEM, schema: REVIEW_SCHEMA, effort: "high",
     user: "Journal entries, oldest first:\n" + JSON.stringify(payload, null, 1)
   });
   const rev = { at: new Date().toISOString(), model, from: list[0].date, to: list[list.length - 1].date, n: list.length, data };
@@ -2061,7 +2137,7 @@ function aiBlockHTML(e){
     return '<div class="aibox"><button class="sub" data-act="setup">Add a ' + provider().name + ' API key in Setup to structure entries</button></div>';
   }
   const stale = entryAiStale(e);
-  const label = e.ai ? (stale ? "Re-structure (text changed)" : "Re-structure") : "Structure with " + provider().name;
+  const label = e.ai ? (stale ? "Re-structure (text changed)" : "Re-structure") : "Structure with " + provider().short;
   return '<div class="aibox">' +
     '<button class="sub key" id="jai"' + ((e.text || "").trim() ? "" : " disabled") + ">" + label + "</button>" +
     '<div class="aierr" id="jaierr"></div>' +
@@ -2151,18 +2227,23 @@ function openSetup(){
       '<button id="ulb" class="' + (S.unit === "lb" ? "on" : "") + '">lb</button>' +
       '<button id="ukg" class="' + (S.unit === "kg" ? "on" : "") + '">kg</button>' +
     "</div><span class='help'>Label only — no conversion is applied to numbers you already entered.</span></div>" +
-    '<div class="fld"><span class="lbl">AI for the BJJ journal</span><div class="seg" id="aprov">' +
+    '<div class="fld"><span class="lbl">AI provider</span><div class="seg seg3" id="aprov">' +
       Object.values(AI_PROVIDERS).map(p => '<button data-prov="' + p.id + '" class="' + (p.id === provider().id ? "on" : "") + '">' + p.name + "</button>").join("") +
       "</div></div>" +
     '<div class="fld"><span class="lbl">' + provider().name + ' API key</span>' +
       '<input type="password" id="akey" autocomplete="off" spellcheck="false" placeholder="' + provider().keyHint + '" value="' + esc(apiKey()) + '"' +
         ' style="width:100%;height:44px;border-radius:9px;border:1px solid var(--line);background:var(--surface);padding:0 10px;font-family:var(--mono);font-size:14px">' +
       '<div class="subacts" style="margin-top:8px"><button class="sub" id="akeysave">Save key</button><button class="sub" id="akeydel">Remove</button></div>' +
-      '<span class="help">Get one at ' + provider().keyUrl + '. Model: ' + provider().model + '. Stored only on this device — ' +
-        'never in backups or exports — and sent only to ' + (provider().id === "gemini" ? "Google" : "Anthropic") + ". " +
-        (provider().id === "gemini"
-          ? "<b>Free tier:</b> no cost within the daily limit, but Google may use what you send to improve its products. On a paid Gemini key it doesn't."
-          : "Each use costs a few cents on your Anthropic account.") + "</span></div>" +
+      '<span class="help">Get one at ' + provider().keyUrl + '. Stored only on this device — never in backups or exports — ' +
+        'and sent only to ' + provider().vendor + ". " + provider().note + "</span></div>" +
+    (provider().models.length > 1
+      ? '<div class="fld"><span class="lbl">Models</span>' +
+          [["entry", "Journal entries"], ["deep", "Game reviews & analysis"]].map(([t, label]) =>
+            '<label class="mrow"><span>' + label + '</span><select data-mtask="' + t + '">' +
+              provider().models.map(m => '<option' + (m === modelFor(t) ? " selected" : "") + ">" + m + "</option>").join("") +
+            "</select></label>").join("") +
+          '<span class="help">Flash is fast and cheap for structuring entries; Carbon is the strongest for reviews and analysis.</span></div>'
+      : "") +
     '<div class="fld"><span class="lbl">Danger</span>' +
       '<button class="sub" id="wipe" style="width:100%;color:var(--red);border-color:var(--red)">Erase all data</button></div>');
 
@@ -2181,11 +2262,14 @@ function openSetup(){
   document.getElementById("akeysave").onclick = () => {
     const k = document.getElementById("akey").value.trim();
     /* Gemini keys: classic "AIza…" or the newer AI Studio auth keys "AQ.…". */
-    const looks = provider().id === "claude" ? /^sk-ant-/.test(k) : /^(AIza|AQ\.)/.test(k);
+    const looks = provider().keyRe.test(k);
     if(k && !looks && !confirm("That doesn't look like a " + provider().name + " key (" + provider().keyHint + "). Save anyway?")) return;
     pulse(setApiKey(k) ? (k ? "Key saved" : "Key removed") : "Couldn't save key");
     renderFeed();
   };
+  document.querySelectorAll("select[data-mtask]").forEach(sel => sel.onchange = () => {
+    setModelFor(sel.dataset.mtask, sel.value); pulse("Model saved");
+  });
   document.querySelectorAll("#aprov [data-prov]").forEach(b => b.onclick = () => {
     setProvider(b.dataset.prov); renderFeed(); openSetup();
   });
