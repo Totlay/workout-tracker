@@ -1754,7 +1754,7 @@ function jumpTo(dateStr, exName, setIdx){
    choice is a device setting — none of it lives in S. */
 const AI_PROVIDERS = {
   gemini: { id:"gemini", name:"Gemini", model:"gemini-3.8-flash", keyStore:"mesocycle.key.gemini",
-            lib:"vendor/google-genai.js", global:"GoogleGenAISDK", keyHint:"AIza…",
+            lib:"vendor/google-genai.js", global:"GoogleGenAISDK", keyHint:"AQ.… or AIza…",
             keyUrl:"aistudio.google.com/apikey" },
   claude: { id:"claude", name:"Claude", model:"claude-opus-5-5", keyStore:"mesocycle.apikey",
             lib:"vendor/anthropic-sdk.js", global:"AnthropicSDK", keyHint:"sk-ant-…",
@@ -2180,7 +2180,8 @@ function openSetup(){
   });
   document.getElementById("akeysave").onclick = () => {
     const k = document.getElementById("akey").value.trim();
-    const looks = provider().id === "claude" ? /^sk-ant-/.test(k) : /^AIza/.test(k);
+    /* Gemini keys: classic "AIza…" or the newer AI Studio auth keys "AQ.…". */
+    const looks = provider().id === "claude" ? /^sk-ant-/.test(k) : /^(AIza|AQ\.)/.test(k);
     if(k && !looks && !confirm("That doesn't look like a " + provider().name + " key (" + provider().keyHint + "). Save anyway?")) return;
     pulse(setApiKey(k) ? (k ? "Key saved" : "Key removed") : "Couldn't save key");
     renderFeed();
