@@ -1,0 +1,6 @@
+{
+  "name": "workout-tracker-tests",
+  "private": true,
+  "description": "Headless tests for index.html (jsdom). Run: npm i, then node <suite>.js ../index.html <backup.json>",
+  "devDependencies": { "jsdom": "^24.1.3" }
+}

@@ -223,6 +223,13 @@ html,body{height:100%;overflow:hidden}
 .badge.b-hold{color:var(--dim);border:1px solid var(--line)}
 .badge.b-floor{color:var(--red);border:1px solid var(--red)}
 .calc{margin:6px 12px 0;font-family:var(--mono);font-size:12px;color:var(--accent)}
+.cbtn{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.cbtn .sub{flex:0 0 auto;padding:0 12px;height:38px}
+.cbtn .aimeta{margin:0!important}
+.act{margin:4px 0 8px}
+.act.bad{opacity:.55}
+.viol{color:var(--red);font-size:12px}
+.cstat{text-transform:none;color:var(--accent)}
 
 /* tap a record to open the session it was set in */
 button.prcell{text-align:left;font:inherit;border-radius:0}
@@ -848,7 +855,7 @@ let readOnly   = false;   /* stored data is NEWER than this build — refuse to 
    To ship either: bump SCHEMA, add the migration under the version
    it upgrades FROM, and never delete an old one. A phone can sit on
    a cached build for months and arrive needing the whole chain. */
-const SCHEMA = 5;
+const SCHEMA = 6;
 
 const MIGRATIONS = {
   /* 1 → 2: multiple programs. Every session logged so far was the 14-day
@@ -879,8 +886,13 @@ const MIGRATIONS = {
     if(!s.checkins || typeof s.checkins !== "object") s.checkins = {};
     if(!Array.isArray(s.changelog)) s.changelog = [];
     return s;
-  }
-  /* e.g. 5: s => { renameExercise(s, "Cable Curls", "Incline Cable Curls"); return s; } */
+  },
+  /* 5 → 6: saved coach analyses (last 10). Additive. */
+  5: s => {
+    if(!Array.isArray(s.analyses)) s.analyses = [];
+    return s;
+  },
+  /* e.g. 6: s => { renameExercise(s, "Cable Curls", "Incline Cable Curls"); return s; } */
 };
 
 /* Fold one exercise's history into another, merging rather than
@@ -905,7 +917,7 @@ function defaultBlocks(){
   return [ { program:FIRST_PROGRAM, start:null }, { program:"liftbjj-1", start:LIFTBJJ_START } ];
 }
 function blankState(){
-  return { version:SCHEMA, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{}, blocks:defaultBlocks(), journal:[], reviews:[], bw:{}, checkins:{}, changelog:[] };
+  return { version:SCHEMA, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{}, blocks:defaultBlocks(), journal:[], reviews:[], bw:{}, checkins:{}, changelog:[], analyses:[] };
 }
 
 /* Unparseable data is quarantined, never overwritten — a bad parse is
@@ -1531,6 +1543,15 @@ document.addEventListener("click", e => {
       break;
     }
     case "jopen":   openEntry(btn.dataset.id); break;
+    case "coach": {
+      if(btn.disabled) break;
+      const mode = btn.dataset.mode;
+      btn.disabled = true; btn.textContent = "Thinking… (usually under a minute, stops after 3)";
+      const eb = document.getElementById("coacherr"); if(eb) eb.textContent = "";
+      runCoach(mode, isoToday()).then(() => { renderAnalysis(); pulse("Coach done"); })
+        .catch(err => { renderAnalysis(); const b = document.getElementById("coacherr"); if(b) b.textContent = aiErrorText(err); });
+      break;
+    }
     case "jreview": {
       if(btn.disabled) break;
       btn.disabled = true; btn.textContent = "Reviewing… (up to a minute)";
@@ -2169,6 +2190,7 @@ function renderAnalysis(){
   box.innerHTML =
     (F.length ? F.map(f => '<div class="banner flag-' + f.severity + '"><b>' + (f.severity === "alert" ? "⚠ " : "") + esc(f.text) + "</b></div>").join("")
               : '<p class="aimeta" style="margin:14px 2px 0">No flags. Flags appear when a lift drops two sessions running, the pull-up floor is missed, a joint stays sore, or load spikes.</p>') +
+    coachHTML(end) +
     MAIN_LIFTS.map(L => liftBlockHTML(L, end)).join("") +
     '<section class="ana"><div class="anah"><h3>This week</h3><span class="aimeta">from ' + fmtShort(mon) + "</span></div>" +
       '<div class="stats">' +
@@ -2185,6 +2207,393 @@ function renderAnalysis(){
           '<div class="mrow2"><span>' + esc(m.replace(/_/g, " ")) + '</span><i style="width:' + Math.min(100, n / 20 * 100) + '%"></i><b>' + fmtNum(n) + "</b></div>").join("") + "</div>"
         : '<p class="empty">No sets logged this week yet.</p>') +
     "</section>";
+}
+
+/* ═══════════════════════════════════════════════════════════
+   COACH — the "deep" model reads the computed numbers
+   Three modes (design by Neon, reviewed): weekly_check, block_audit,
+   trigger_triage. The app builds a compact payload from the analysis
+   above; the model returns JSON choosing from fixed action types and
+   never sets a load. validateActions() then checks each action
+   against the program's rules before it is shown.
+   ═══════════════════════════════════════════════════════════ */
+const MAIN_ROLES = [
+  { slot:6, ex:"Pullups",     label:"Upper 3 · heavy pull-ups" },
+  { slot:2, ex:"Pullups",     label:"Upper 1 · volume pull-ups" },
+  { slot:4, ex:"Pullups",     label:"Upper 2 · speed pull-ups" },
+  { slot:2, ex:"Bench Press", label:"Upper 1 · volume bench" },
+  { slot:4, ex:"Bench Press", label:"Upper 2 · heavy bench" },
+  { slot:3, ex:"Squat",       label:"Lower 1 · heavy squat" },
+  { slot:5, ex:"Squat",       label:"Lower 2 · volume squat" }
+];
+const roleKey = (slot, ex) => "d" + slot + ":" + ex;
+const r1 = v => v === null || v === undefined || !isFinite(v) ? null : Math.round(v * 10) / 10;
+const r2n = v => v === null || v === undefined || !isFinite(v) ? null : Math.round(v * 100) / 100;
+function datesIn(from, to){ const out = []; for(let d = from; d <= to; d = addDays(d, 1)) out.push(d); return out; }
+function liftbjjStart(){ const b = blocks().find(x => x.program === "liftbjj-1"); return b && b.start ? b.start : LIFTBJJ_START; }
+function roleDates(slot, ex, from, to){
+  return datesIn(from, to).filter(d => S.sessions[d] && programFor(d).id === "liftbjj-1" && slotOf(d) === slot &&
+    (((S.sessions[d].ex || {})[ex]) || []).some(x => x && num(x.r) > 0));
+}
+function roleSession(slot, ex, d){
+  const sets = ((S.sessions[d].ex || {})[ex] || []).filter(x => x && num(x.r) > 0);
+  const top = sets[0], best = sessionBest(ex, d);
+  const rule = PROGRESSION[slot + ":" + ex];
+  const rpes = sets.map(x => num(x.rpe)).filter(x => x !== null);
+  const bw = bwOn(d);
+  return {
+    date: d, bw_kg: EFFECTIVE.has(ex) ? bw : undefined,
+    top: { w_kg: num(top.w), eff_kg: EFFECTIVE.has(ex) && bw !== null ? r1(bw + (num(top.w) || 0)) : undefined,
+           r: num(top.r), rpe: num(top.rpe), clean: top.clean !== false },
+    sets_done: sets.length,
+    e1rm: best ? r1(best.e) : null,
+    rpe_drift: rule && rpes.length ? r2n(rpes.reduce((a, b) => a + b, 0) / rpes.length - rule.rpe) : null,
+    unclean_sets: sets.filter(x => x.clean === false).length
+  };
+}
+function checkinFor(week){
+  const c = (S.checkins || {})[week];
+  if(!c || c.skipped) return null;
+  return { sleep_h: c.sleep ?? null, protein: c.protein ?? null, stress_1_5: c.stress ?? null,
+           joints_0_10: { elbow: c.elbow ?? null, shoulder: c.shoulder ?? null, low_back: c.low_back ?? null } };
+}
+function bufferHours(d){
+  const s = S.sessions[d];
+  if(!s || !s.t) return null;
+  const lift = new Date(s.t);
+  const starts = entriesOn(d).map(e => e.start).filter(Boolean)
+    .map(t => { const [h, m] = t.split(":").map(Number); const x = parseISO(d); x.setHours(h, m); return x; })
+    .filter(x => x > lift);
+  if(!starts.length) return null;
+  return r1((Math.min(...starts) - lift) / 36e5);
+}
+function bjjEntry(e){
+  const d = e.ai && !entryAiStale(e) ? e.ai.data : null;
+  return { date:e.date, type:e.type, min: num(e.min), rpe: num(e.rpe), au: entryLoad(e),
+    problems: d ? (d.problems || []).map(p => ({ position:p.position, role:p.role, detail:p.detail })) : null,
+    worked: d ? (d.worked || []).map(p => p.position + ": " + p.detail) : null,
+    raw_fallback: d ? null : (e.text || "").trim().slice(0, 200) || null };
+}
+function setsInRange(from, to){
+  const out = {};
+  datesIn(from, to).forEach(d => Object.entries((S.sessions[d] || {}).ex || {}).forEach(([ex, sets]) => {
+    const m = MUSCLES[ex], n = sets.filter(x => x && num(x.r) > 0).length;
+    if(m && n) Object.entries(m).forEach(([mu, f]) => { out[mu] = (out[mu] || 0) + f * n; });
+  }));
+  Object.keys(out).forEach(k => out[k] = r1(out[k]));
+  return out;
+}
+function backextSets(from, to){
+  return datesIn(from, to).reduce((a, d) => a + ["Back Extension (Hip Hinge)", "Lumbar Extension"]
+    .reduce((b, ex) => b + ((((S.sessions[d] || {}).ex || {})[ex]) || []).filter(x => x && num(x.r) > 0).length, 0), 0);
+}
+function daysSinceDeload(end){
+  const d = (S.changelog || []).filter(c => c.type === "deload").map(c => c.date).sort().pop();
+  return d ? daysBetween(d, end) : null;
+}
+const GOALS = {
+  pullup_weighted: "+60 kg x 4-6 by end 2028 (2027 milestone +45-50 kg); pace benchmark +1.25 kg e1RM per 4 weeks",
+  pullup_bw_max: "30-40 strict reps (30 realistic first)",
+  bench: "100 kg (120 stretch); 2x/week by design",
+  squat_and_hips: "strong, clean squat plus hips and erectors for grappling",
+  bjj: "ramp 2x -> 3x (add Wed gi) -> 5x/week; long-term ADCC Nepal Open / Trials"
+};
+function payloadBase(end, from){
+  const Ld = loads(end), BW = bwTrend(end);
+  return {
+    program: "liftbjj-1",
+    window: { start: from, end, week_in_block: Math.floor(daysBetween(liftbjjStart(), end) / 7) + 1 },
+    athlete_state: { bw_7d_avg_kg: r1(BW.avg7), bw_rate_kg_wk: r2n(BW.perWeek), days_since_deload: daysSinceDeload(end),
+                     bjj_target_per_wk: 2 },
+    load_7d: { lift_sessions: datesIn(addDays(end, -6), end).filter(d => liftLoad(d) > 0).length,
+               lift_au: Ld.acute.lift, mat_sessions: datesIn(addDays(end, -6), end).reduce((a, d) => a + entriesOn(d).length, 0),
+               mat_au: Ld.acute.mat, acwr_total: r2n(Ld.acwr_total), acwr_mat: r2n(Ld.acwr_mat),
+               min_lift_to_bjj_buffer_h: datesIn(addDays(end, -6), end).map(bufferHours).filter(x => x !== null).reduce((a, b) => a === null ? b : Math.min(a, b), null) },
+    active_triggers: flags(end).map(f => ({ code:f.code, detail:f.text })),
+    recent_changelog: (S.changelog || []).slice(-6).map(c => ({ date:c.date, type:c.type, detail:c.detail }))
+  };
+}
+function payloadWeekly(end){
+  const from = addDays(end, -6);
+  const p = payloadBase(end, from);
+  p.analysis_type = "weekly_check";
+  p.recovery_ctx = checkinFor(mondayOf(end)) || checkinFor(addDays(mondayOf(end), -7));
+  p.main_lifts = MAIN_ROLES.map(R => {
+    const ds = roleDates(R.slot, R.ex, from, end);
+    if(!ds.length) return null;
+    const s = roleSession(R.slot, R.ex, ds[ds.length - 1]);
+    const T = trend(e1rmSeries(R.ex), addDays(s.date, -1));
+    const b = badgeFor({ name:R.ex }, addDays(s.date, 7));
+    return Object.assign({ role: roleKey(R.slot, R.ex), label: R.label }, s,
+      { vs_4wk_mean_pct: T.mean && s.e1rm ? r1((s.e1rm / T.mean - 1) * 100) : null, badge: b ? b.kind : null });
+  }).filter(Boolean);
+  p.fractional_sets_7d = setsInRange(from, end);
+  p.backext_combined_sets = backextSets(from, end);
+  p.session_notes = datesIn(from, end).filter(d => S.sessions[d] && (S.sessions[d].notes || "").trim())
+    .map(d => ({ date:d, slot: slotOf(d), text: S.sessions[d].notes.trim().slice(0, 200) }));
+  p.bjj_week = journal().filter(e => e.date >= from && e.date <= end).map(bjjEntry);
+  return p;
+}
+function payloadAudit(end){
+  const from = addDays(end, -27);
+  const p = payloadBase(end, from);
+  p.analysis_type = "block_audit";
+  const weeks = [0, 1, 2, 3].map(i => ({ a: addDays(from, i * 7), b: addDays(from, i * 7 + 6) }));
+  p.recovery_4wk = weeks.map(w => checkinFor(mondayOf(w.b)));
+  p.load_4wk = {
+    weekly_lift_au: weeks.map(w => datesIn(w.a, w.b).reduce((a, d) => a + liftLoad(d), 0)),
+    weekly_mat_au: weeks.map(w => datesIn(w.a, w.b).reduce((a, d) => a + matLoad(d), 0)),
+    lift_sessions: datesIn(from, end).filter(d => liftLoad(d) > 0).length, lift_sessions_planned: 20,
+    buffer_violations_under_6h: datesIn(from, end).map(bufferHours).filter(x => x !== null && x < 6).length
+  };
+  const wm = p.load_4wk.weekly_mat_au;
+  p.load_4wk.mat_load_delta_pct = wm[0] > 0 ? Math.round((wm[3] / wm[0] - 1) * 100) : null;
+  p.lift_trends_4wk = MAIN_ROLES.map(R => {
+    const ds = roleDates(R.slot, R.ex, from, end);
+    const ss = ds.map(d => roleSession(R.slot, R.ex, d));
+    const pts = ss.filter(s => s.e1rm !== null).map(s => ({ date:s.date, e:s.e1rm }));
+    const fit = pts.length >= 3 ? ols(pts) : null;
+    return { role: roleKey(R.slot, R.ex), sessions_n: ss.length,
+      e1rm_by_session: pts.map(x => x.e), last_top_set: ss.length ? ss[ss.length - 1].top : null,
+      slope_kg_per_4wk: fit ? r2n(fit.slope * 28) : null,
+      target_slope_kg_per_4wk: R.ex === "Pullups" && R.slot === 6 ? 1.25 : undefined,
+      rpe_drift_mean: ss.length && ss.some(s => s.rpe_drift !== null) ? r2n(ss.filter(s => s.rpe_drift !== null).reduce((a, s) => a + s.rpe_drift, 0) / ss.filter(s => s.rpe_drift !== null).length) : null,
+      min_rep_breaches: R.slot === 6 && R.ex === "Pullups" ? ss.filter(s => s.top.r !== null && s.top.r < 4).length : undefined,
+      unclean_sets: ss.reduce((a, s) => a + s.unclean_sets, 0) };
+  });
+  const sqTops = roleDates(3, "Squat", from, end).map(d => roleSession(3, "Squat", d).top);
+  p.athlete_state.program_flags = {
+    squat_mode: sqTops.some(t => t.r >= 5 && t.clean && t.w_kg >= 95) ? "ready_for_top_set" : "linear",
+    d2_pullup_sets_logged: roleDates(2, "Pullups", from, end).map(d => roleSession(2, "Pullups", d).sets_done),
+    bjj_avg_per_wk: r1(journal().filter(e => e.date >= from && e.date <= end).length / 4)
+  };
+  const acc = ["Hip Abductor", "Hip Adductor", "Calf Raise", "Preacher Curl", "Hammer Curl", "Lateral Raises", "Tricep Pushdowns",
+               "Wide-Bar Cable Row", "Hamstring Curls", "Back Extension (Hip Hinge)", "Lumbar Extension", "Cable Ab Crunch"];
+  p.accessory_trends_4wk = acc.map(ex => {
+    const ds = datesIn(from, end).filter(d => (((S.sessions[d] || {}).ex || {})[ex] || []).some(x => x && num(x.r) > 0));
+    if(!ds.length) return null;
+    const topW = d => Math.max(...(S.sessions[d].ex[ex]).map(x => num(x.w) || 0));
+    const a = topW(ds[0]), b = topW(ds[ds.length - 1]);
+    return { ex, sessions_n: ds.length, first_top_w: a, last_top_w: b,
+      single_leg_last: !!(S.sessions[ds[ds.length - 1]].uni || {})[ex],
+      status: ds.length < 2 ? "insufficient_data" : b > a ? "progressing" : b < a ? "down" : "flat" };
+  }).filter(Boolean);
+  const ents = journal().filter(e => e.date >= from && e.date <= end);
+  const byType = {}; ents.forEach(e => byType[e.type] = (byType[e.type] || 0) + 1);
+  const probs = {};
+  ents.forEach(e => (e.ai && e.ai.data && e.ai.data.problems || []).forEach(x => {
+    const k = x.position; probs[k] = probs[k] || { position:k, count:0, details:[] };
+    probs[k].count++; if(probs[k].details.length < 3) probs[k].details.push(x.detail);
+  }));
+  p.journal_4wk_rollup = { sessions_n: ents.length, by_type: byType,
+    problems_by_position: Object.values(probs).sort((a, b) => b.count - a.count).slice(0, 6),
+    unstructured_entries: ents.filter(e => !e.ai).length };
+  return p;
+}
+function payloadTriage(end){
+  const p = payloadBase(end, addDays(end, -13));
+  p.analysis_type = "trigger_triage";
+  p.fired_triggers = p.active_triggers;
+  const L = loads(end);
+  p.load_14d = { lift_au: loadWindow(end, 14, liftLoad), mat_au: loadWindow(end, 14, matLoad), acwr_total: r2n(L.acwr_total), acwr_mat: r2n(L.acwr_mat) };
+  p.recovery_ctx = checkinFor(mondayOf(end)) || checkinFor(addDays(mondayOf(end), -7));
+  p.recent_sessions = MAIN_ROLES.map(R => {
+    const ds = roleDates(R.slot, R.ex, addDays(end, -41), end).slice(-3);
+    return ds.length ? { role: roleKey(R.slot, R.ex), sessions: ds.map(d => Object.assign(roleSession(R.slot, R.ex, d),
+      { notes: ((S.sessions[d].notes || "").trim().slice(0, 160)) || null })) } : null;
+  }).filter(Boolean);
+  p.bjj_last_7d = journal().filter(e => e.date >= addDays(end, -6) && e.date <= end).map(bjjEntry);
+  return p;
+}
+
+/* Slim by design. The first version (a long rule list, "cite every field",
+   a five-goal form) made gemini-4-carbon think through a whole 16k budget
+   at "high" and time out at "medium" in the live eval. The app already
+   computes the numbers and rule-checks the actions, so the model is asked
+   for judgement only, at low thinking. */
+const COACH_CORE =
+  "You review a strength and grappling athlete's training numbers.\n" +
+  "Program LiftBJJ 1: Mon no-gi BJJ; Tue Upper 1 (volume pull-ups, volume bench); Wed Lower 1 (heavy squat); " +
+  "Thu Upper 2 (heavy bench, speed pull-ups); Fri Lower 2 (volume squat, lower back); Sat Upper 3 (heavy weighted pull-ups); Sun open mat. " +
+  "Role keys: d6:Pullups = Saturday pull-ups. Pull-up loads are bodyweight + belt.\n" +
+  "Goals: weighted pull-up +60 kg x 4-6 (2027: +45-50) and 30+ strict reps; bench 100 kg, kept at 2x/week by design; strong legs and hips; " +
+  "grow BJJ toward 5x/week by an RPE ramp (add a stressor only when everything feels RPE 7-8 and no joint is at 3/10 or more).\n\n" +
+  "How to answer:\n" +
+  "- The app has computed every number and will check your actions against the program rules. Never recompute or prescribe kg; choose action types.\n" +
+  "- Quote the key numbers behind each verdict, briefly. null means not logged. If the data can't support a verdict, say insufficient_data.\n" +
+  "- Before calling a plateau, rule out a bodyweight change, missing data, poor sleep, protein or stress, and rising mat load.\n" +
+  "- Technique problems in the BJJ journal belong to a separate game review. Link them to lifting only if lifting fatigue shows on the mat, " +
+  "or a physical limit (gassing out, grip, bridging) repeats 3+ times in 4 weeks.\n" +
+  "- Prefer hold_steady when things work. Change at most one thing. Be brief: one sentence per note.";
+
+const COACH_MODES = {
+  weekly_check:   { effort:"low", title:"Weekly check",
+    system: COACH_CORE + "\n\nMODE: WEEKLY CHECK. Was this week on plan? Note any lifting <-> BJJ interference. At most 2 actions." },
+  block_audit:    { effort:"low", title:"4-week audit",
+    system: COACH_CORE + "\n\nMODE: 4-WEEK AUDIT. For the three goals, say ahead, on track or behind, and why. Name the main stall, if any, " +
+      "and its likely cause. Say whether the RPE ramp allows the next stressor. At most 2 actions." },
+  trigger_triage: { effort:"low", title:"Flag triage",
+    system: COACH_CORE + "\n\nMODE: FLAG TRIAGE. Classify the fired flags, give one action, and say what over the next 7-14 days would prove you wrong." }
+};
+
+const ACTION_TYPES = ["hold_steady", "deload_5d", "bump_d2_pullup_sets", "cycle_d6_pullup_bracket", "enable_sat_bench_3rd",
+  "switch_squat_to_topset", "start_pullup_endurance_block", "switch_accessory_unilateral", "reduce_slot_sets", "advance_bjj_ramp",
+  "add_zone2_run", "pause_bjj_ramp", "compress_to_4day_split", "fix_recovery_or_nutrition", "improve_data_logging"];
+const obj = (props, req) => ({ type:"object", additionalProperties:false, required: req || Object.keys(props), properties: props });
+const str = (d, e) => Object.assign({ type:"string" }, d ? { description:d } : {}, e ? { enum:e } : {});
+const arr = (items, max, d) => Object.assign({ type:"array", items }, max ? { maxItems:max } : {}, d ? { description:d } : {});
+const ACTION_ITEM = obj({
+  action_type: str(null, ACTION_TYPES),
+  target: str("Role key (e.g. d6:Pullups), exercise, or program / bjj / recovery / data."),
+  reason: str("One sentence."),
+  evidence: str("The key numbers, quoted briefly."),
+  verify_after_days: { type:"integer", description:"7, 14 or 28." } });
+const COACH_SCHEMAS = {
+  weekly_check: obj({
+    headline: str("One sentence."),
+    overall_status: str(null, ["on_track", "watch_fatigue", "intervention_needed", "insufficient_data"]),
+    lift_verdicts: arr(obj({
+      role: str(null, ["d6:Pullups", "d2:Pullups", "d4:Pullups", "d2:Bench Press", "d4:Bench Press", "d3:Squat", "d5:Squat", "accessories"]),
+      status: str(null, ["progressing", "holding", "fatigued", "stalling", "insufficient_data"]),
+      note: str("One sentence.") }), 8),
+    interference: obj({ severity: str(null, ["none", "mild", "high", "insufficient_data"]), note: str("One sentence.") }),
+    actions: arr(ACTION_ITEM, 2) }),
+  block_audit: obj({
+    headline: str("One sentence."),
+    block_grade: str(null, ["ahead_of_pace", "on_pace", "mixed", "stalled_or_overreached", "insufficient_data"]),
+    goals: arr(obj({
+      goal: str(null, ["weighted_pullup", "bench_100", "squat_legs_hips"]),
+      status: str(null, ["ahead", "on_track", "behind", "stalled", "insufficient_data"]),
+      reason: str("One sentence with the key numbers.") }), 3),
+    main_stall: obj({ role: str("Role key, or none."),
+      cause: str(null, ["none", "bjj_interference", "recovery_sleep_nutrition", "bw_shift", "accumulated_fatigue", "under_dosed_volume", "stack_or_equipment_cap", "insufficient_data"]),
+      note: str("One sentence.") }),
+    ramp: obj({ ready:{ type:"boolean" },
+      next: str(null, ["none_hold", "add_wed_bjj", "add_fri_bjj_ringen", "add_zone2_run", "bump_lifting_volume", "deload_first"]),
+      reason: str("One sentence.") }),
+    actions: arr(ACTION_ITEM, 2) }),
+  trigger_triage: obj({
+    headline: str("One sentence."),
+    classification: str(null, ["transient_noise", "acute_overload", "joint_risk", "true_plateau", "data_artifact"]),
+    reason: str("One or two sentences with the key numbers."),
+    immediate_action: ACTION_ITEM,
+    wrong_if: str("What over the next 7-14 days would prove this wrong.") })
+};
+
+/* Rule check on returned actions (Neon's validator, adapted to these payloads). */
+function validateActions(actions, payload){
+  const trends = payload.lift_trends_4wk || [];
+  const L = payload.load_7d || {};
+  const acwr = L.acwr_total ?? 0;
+  const rec = payload.recovery_ctx || (payload.recovery_4wk || []).filter(Boolean).pop() || {};
+  const st = payload.athlete_state || {};
+  return (actions || []).map(a => {
+    const v = [];
+    if(a.action_type === "enable_sat_bench_3rd"){
+      const b = trends.find(t => t.role === "d4:Bench Press");
+      if(!b || b.sessions_n < 4 || b.slope_kg_per_4wk === null || b.slope_kg_per_4wk > 0.5) v.push("Bench hasn't stalled across 4 logged sessions.");
+      if(acwr >= 1.3 || rec.protein === "rarely") v.push("Mat load or nutrition could explain it.");
+    }
+    if(a.action_type === "switch_squat_to_topset" && (st.program_flags || {}).squat_mode !== "ready_for_top_set")
+      v.push("No clean squat 5RM at 95 kg or more yet.");
+    if((a.action_type === "advance_bjj_ramp" || a.action_type === "add_zone2_run") && acwr >= 1.25)
+      v.push("Load ratio ≥ 1.25 — the RPE ramp says hold.");
+    if((a.action_type === "advance_bjj_ramp" || a.action_type === "add_zone2_run") &&
+       Object.values(rec.joints_0_10 || {}).some(x => x !== null && x >= 3))
+      v.push("A joint is at 3/10 or more — the RPE ramp says hold.");
+    if(a.action_type === "deload_5d" && st.days_since_deload !== null && st.days_since_deload < 14)
+      v.push("Deloaded less than 14 days ago.");
+    return Object.assign({}, a, { rule_ok: v.length === 0, violations: v });
+  });
+}
+
+/* Gates: what each mode needs before it is worth paying for. */
+function coachGate(mode, end){
+  const start = liftbjjStart();
+  if(mode === "weekly_check"){
+    const n = datesIn(addDays(end, -6), end).filter(d => liftLoad(d) > 0).length;
+    return n >= 3 ? null : "Needs 3+ lifting sessions in the last 7 days (" + n + " so far).";
+  }
+  if(mode === "block_audit"){
+    const days = daysBetween(start, end) + 1;
+    return days >= 21 ? null : "Available after 3 weeks of LiftBJJ 1 — from " + fmtShort(addDays(start, 20)) + ".";
+  }
+  if(mode === "trigger_triage"){
+    const fresh = flags(end).filter(f => !(S.analyses || []).some(a => a.mode === "trigger_triage" &&
+      daysBetween(a.at.slice(0, 10), end) < 10 && (a.payload.fired_triggers || []).some(t => t.code === f.code)));
+    return fresh.length ? null : "No new flags to triage.";
+  }
+  return null;
+}
+async function runCoach(mode, end){
+  const payload = mode === "weekly_check" ? payloadWeekly(end) : mode === "block_audit" ? payloadAudit(end) : payloadTriage(end);
+  const M = COACH_MODES[mode];
+  const { data, model } = await callAI({
+    task:"deep", system: M.system, schema: COACH_SCHEMAS[mode], effort: M.effort, maxTokens: 24000, timeoutMs: 180000,
+    user: "Run " + mode + " on this pre-computed LiftBJJ 1 summary:\n\n" +
+          JSON.stringify(payload)
+  });
+  const checked = mode === "trigger_triage"
+    ? Object.assign({}, data, { immediate_action: validateActions([data.immediate_action], payload)[0] })
+    : Object.assign({}, data, { actions: validateActions(data.actions, payload) });
+  const rec = { mode, at: new Date().toISOString(), model, end, payload, data: checked };
+  if(!Array.isArray(S.analyses)) S.analyses = [];
+  S.analyses.push(rec);
+  S.analyses = S.analyses.slice(-10);
+  save(true);
+  return rec;
+}
+
+const human = s => String(s || "").replace(/_/g, " ");
+function actionHTML(a){
+  return '<li class="act' + (a.rule_ok === false ? " bad" : "") + '"><b>' + esc(human(a.action_type)) + "</b> · " + esc(a.target) +
+    "<br>" + esc(a.reason) +
+    (a.evidence ? '<br><span class="aimeta">' + esc(a.evidence) + "</span>" : "") +
+    (a.rule_ok === false ? '<br><span class="viol">Breaks a program rule: ' + a.violations.map(esc).join(" ") + "</span>" : "") +
+    '<br><span class="aimeta">Re-check in ' + esc(a.verify_after_days) + " days</span></li>";
+}
+function coachCardHTML(rec){
+  const d = rec.data || {};
+  const sec = (t, b) => b ? '<div class="aisec"><span class="lbl">' + t + "</span>" + b + "</div>" : "";
+  const acts = list => list && list.length ? "<ul>" + list.map(actionHTML).join("") + "</ul>" : "";
+  const status = d.overall_status || d.block_grade || d.classification;
+  let body = "";
+  if(rec.mode === "weekly_check"){
+    body = sec("Lifts", liHTML(d.lift_verdicts, v => "<b>" + esc(v.role) + "</b> " + esc(human(v.status)) + " — " + esc(v.note))) +
+      sec("Lifting ↔ BJJ", d.interference ? "<p>" + esc(human(d.interference.severity)) + " — " + esc(d.interference.note) + "</p>" : "") +
+      sec("Actions", acts(d.actions));
+  } else if(rec.mode === "block_audit"){
+    body = sec("Goals", liHTML(d.goals, g => "<b>" + esc(human(g.goal)) + "</b> " + esc(human(g.status)) + " — " + esc(g.reason))) +
+      sec("Main stall", d.main_stall && d.main_stall.cause !== "none" ? "<p><b>" + esc(d.main_stall.role) + "</b> " + esc(human(d.main_stall.cause)) + " — " + esc(d.main_stall.note) + "</p>" : "") +
+      sec("Ramp", d.ramp ? "<p><b>" + (d.ramp.ready ? "Ready" : "Not yet") + "</b> · " + esc(human(d.ramp.next)) + " — " + esc(d.ramp.reason) + "</p>" : "") +
+      sec("Actions", acts(d.actions));
+  } else {
+    body = sec("Why", "<p>" + esc(d.reason) + "</p>") +
+      sec("Do now", d.immediate_action ? acts([d.immediate_action]) : "") +
+      sec("Wrong if", "<p>" + esc(d.wrong_if) + "</p>");
+  }
+  return '<details class="revcard" open><summary>' + esc(COACH_MODES[rec.mode].title) + " · " + fmtShort(rec.at.slice(0, 10)) +
+    (status ? ' · <span class="cstat">' + esc(human(status)) + "</span>" : "") + "</summary>" +
+    '<div class="aiout">' + (d.headline ? '<p class="aisum">' + esc(d.headline) + "</p>" : "") + body +
+    '<p class="aimeta">' + esc(rec.model) + " · window to " + fmtShort(rec.end) + "</p></div></details>";
+}
+function coachHTML(end){
+  const p = provider(), key = !!apiKey(p);
+  const last = mode => (S.analyses || []).filter(a => a.mode === mode).pop();
+  const btn = (mode, label) => {
+    const gate = coachGate(mode, end), l = last(mode);
+    return '<div class="cbtn"><button class="sub' + (gate || !key ? "" : " key") + '" data-act="coach" data-mode="' + mode + '"' + (gate || !key ? " disabled" : "") + ">" +
+      label + (l ? " again" : "") + "</button>" +
+      '<span class="aimeta">' + (gate ? esc(gate) : l ? "Last run " + fmtShort(l.at.slice(0, 10)) : "") + "</span></div>";
+  };
+  const cards = ["trigger_triage", "weekly_check", "block_audit"].map(last).filter(Boolean)
+    .sort((a, b) => b.at.localeCompare(a.at)).map(coachCardHTML).join("");
+  return '<section class="ana"><div class="anah"><h3>Coach</h3><span class="aimeta">' + esc(modelFor("deep")) + "</span></div>" +
+    (key ? "" : '<p class="aierr">Add a ' + esc(p.name) + " API key in Setup to use the coach.</p>") +
+    btn("weekly_check", "Run weekly check") + btn("block_audit", "Run 4-week audit") +
+    (flags(end).length ? btn("trigger_triage", "Triage flags") : "") +
+    '<div class="aierr" id="coacherr"></div>' + cards +
+    '<p class="aimeta">The app computes every number; the coach only judges them and picks from fixed actions. Actions that break a program rule are marked.</p></section>';
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -2512,7 +2921,7 @@ function loadSDK(p){
 async function callAI(req){
   const p = provider();
   if(!apiKey(p)) throw Object.assign(new Error("no key"), { kind:"nokey" });
-  const r = Object.assign({ task:"entry", maxTokens:16000 }, req, { model: modelFor(req.task || "entry", p) });
+  const r = Object.assign({ task:"entry", maxTokens:16000, timeoutMs:120000 }, req, { model: modelFor(req.task || "entry", p) });
   const out = p.id === "claude" ? await callClaude(p, r)
             : p.id === "vertex" ? await callVertex(p, r)
             : await callGemini(p, r);
@@ -2524,9 +2933,9 @@ async function callAI(req){
 
 /* Gemini on Vertex — official @google/genai SDK in Vertex mode. Vertex
    has no Interactions API, so this is the classic generateContent call. */
-async function callVertex(p, { system, user, schema, effort, model, maxTokens }){
+async function callVertex(p, { system, user, schema, effort, model, maxTokens, timeoutMs }){
   const sdk = await loadSDK(p);
-  const ai = new sdk.GoogleGenAI({ vertexai:true, apiKey: apiKey(p) });
+  const ai = new sdk.GoogleGenAI({ vertexai:true, apiKey: apiKey(p), httpOptions:{ timeout: timeoutMs } });
   let res;
   try{
     res = await ai.models.generateContent({
@@ -2556,9 +2965,9 @@ async function callVertex(p, { system, user, schema, effort, model, maxTokens })
 
 /* Gemini — official @google/genai SDK, Interactions API. store:false so
    the interaction is not kept server-side for follow-ups. */
-async function callGemini(p, { system, user, schema, effort, model, maxTokens }){
+async function callGemini(p, { system, user, schema, effort, model, maxTokens, timeoutMs }){
   const sdk = await loadSDK(p);
-  const ai = new sdk.GoogleGenAI({ apiKey: apiKey(p) });
+  const ai = new sdk.GoogleGenAI({ apiKey: apiKey(p), httpOptions:{ timeout: timeoutMs } });
   let res;
   try{
     res = await ai.interactions.create({
@@ -2613,7 +3022,8 @@ async function callClaude(p, { system, user, schema, effort, model, maxTokens })
    failure has none. Map the status, so one table serves both. */
 function httpErrorKind(err){
   const st = err && typeof err.status === "number" ? err.status : null;
-  if(st === null) return "offline";
+  if(st === null) return /abort|timed? ?out|timeout/i.test(String(err && (err.name + " " + err.message))) ? "timeout" : "offline";
+  if(st === 504) return "timeout";
   const m = String(err.message || "");
   if(st === 401 || (st === 400 && /api[_ ]?key/i.test(m))) return "auth";
   if(st === 402) return "pay";
@@ -2640,6 +3050,7 @@ function aiErrorText(err){
     case "bad":       return "Request rejected: " + why;
     case "refusal":   return p.name + " declined to process this.";
     case "truncated": return "The answer was cut off — try again.";
+    case "timeout":   return "That took too long and was stopped. Try again, or pick a lighter model (e.g. Neon) for reviews in Setup.";
     case "parse":     return "Got an unreadable answer — try again.";
     default:          return "Something went wrong: " + (why || "unknown error");
   }

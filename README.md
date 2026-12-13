@@ -127,6 +127,43 @@ a summary of it.
   - A joint ≥ 3/10 two check-in weeks running.
   - Load ratio ≥ 1.5.
 
+## Coach (AI judgement on the computed numbers)
+
+The **Coach** panel at the top of the Analysis tab sends a compact summary of
+the numbers above to the "deep" model (default `gemini-4-carbon` on Vertex).
+The model picks from fixed action types and never sets a load.
+
+| Mode | When | Needs |
+| --- | --- | --- |
+| Weekly check | Any time | 3+ lifting sessions in the last 7 days |
+| 4-week audit | Monthly | 3 weeks of LiftBJJ 1 |
+| Flag triage | When a flag fires | A flag not triaged in the last 10 days |
+
+- Payloads (`payloadWeekly`, `payloadAudit`, `payloadTriage`) carry role
+  keys (`d6:Pullups` = Saturday pull-ups), effective-load pull-ups, RPE drift,
+  combined back-extension sets, check-ins, the lift→BJJ buffer and
+  structured journal problems. Nothing raw, never a key.
+- `validateActions()` checks every returned action against the program rules
+  (e.g. no Saturday bench slot unless bench has truly stalled, no BJJ ramp at a
+  load ratio ≥ 1.25 or with a joint ≥ 3/10) and marks the ones that break them.
+- **Keep it slim.** The first version (long rule list, "cite every field", a
+  five-goal form) made Carbon think through its whole 16k budget at high
+  and time out at medium. The slim prompt at **low** thinking answers in about
+  10–20 s with zero thinking tokens and passes all six live-eval cases
+  (`tests/eval-coach.js`). Requests stop after 3 minutes.
+
+## Tests
+
+`tests/` holds headless suites (jsdom). Set up once: `cd tests && npm i`.
+
+```sh
+node core.js     ../index.html ../private/<backup>.json   # programs, migrations, journal, PRs, inputs, CSV
+node analysis.js ../index.html ../private/<backup>.json   # e1RM, trends, calculators, badges, flags, charts
+node ai.js       ../index.html ../private/<backup>.json   # Vertex, AI Studio, Claude against mocked endpoints
+node coach.js    ../index.html ../private/<backup>.json   # coach payloads, gates, rule check, UI (mocked)
+GK=<vertex key> node eval-coach.js ../index.html ../vendor/google-genai.js gemini-4-carbon   # live, costs a little
+```
+
 ## Tabs
 
 Three pages in a horizontal scroll-snap strip: **Lift · BJJ · Analysis**.
