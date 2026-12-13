@@ -161,6 +161,7 @@ node core.js     ../index.html ../private/<backup>.json   # programs, migrations
 node analysis.js ../index.html ../private/<backup>.json   # e1RM, trends, calculators, badges, flags, charts
 node ai.js       ../index.html ../private/<backup>.json   # Vertex, AI Studio, Claude against mocked endpoints
 node coach.js    ../index.html ../private/<backup>.json   # coach payloads, gates, rule check, UI (mocked)
+node backups.js  ../index.html ../private/<backup>.json   # automatic backups: when, dedupe, cap, quota, restore
 GK=<vertex key> node eval-coach.js ../index.html ../vendor/google-genai.js gemini-4-carbon   # live, costs a little
 ```
 
@@ -268,6 +269,21 @@ Three guards protect the data underneath:
 | Stored data is newer than the running build (stale cached app) | Read-only, banner shown, writes refused |
 | Stored JSON will not parse | Quarantined to `mesocycle.v1.corrupt`, never overwritten |
 | Another tab wrote since this one loaded | This tab adopts it; a stale tab never flushes over a fresh write on unload |
+
+### Automatic backups
+
+On every launch, before anything reads or upgrades the log, `autoSnapshot()`
+copies its exact stored bytes into a separate slot (`mesocycle.snapshots`):
+always **before a schema upgrade**, otherwise **once a day**. The app also
+takes a copy before **Erase all data** and before any restore. The last 5 are
+kept, an identical copy is never stored twice, and a full storage quota drops
+the oldest copy instead of failing. **Backup JSON → Automatic backups on this
+phone** lists them with a Restore button; restoring saves the current state
+first, so it can be undone. Copies are never part of the app state or the
+JSON export.
+
+They protect against a bad update. They do **not** survive a lost phone or
+cleared browser data, so download a JSON now and then for that.
 
 ### Why JSON, not CSV round-trip
 

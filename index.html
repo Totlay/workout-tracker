@@ -230,6 +230,9 @@ html,body{height:100%;overflow:hidden}
 .act.bad{opacity:.55}
 .viol{color:var(--red);font-size:12px}
 .cstat{text-transform:none;color:var(--accent)}
+.snaps{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.snap{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2)}
+.snap span{flex:1;min-width:0}
 
 /* tap a record to open the session it was set in */
 button.prcell{text-align:left;font:inherit;border-radius:0}
@@ -932,6 +935,49 @@ function quarantine(raw){
    copy over a fresh one. */
 let stamp = null;
 
+/* ─── automatic backups ──────────────────────────────────────
+   Before anything reads or upgrades the stored log, an untouched copy of
+   its exact bytes goes into a separate slot: always before a schema
+   upgrade, otherwise once a day. The last SNAP_KEEP copies are kept, an
+   identical copy is never stored twice, and a full storage quota drops
+   the oldest copy rather than failing the app. These copies live on this
+   device only — a manual Backup JSON is still what survives a lost phone
+   or cleared browser data. */
+const SNAP_KEY = "mesocycle.snapshots";
+const SNAP_KEEP = 5;
+function readSnaps(){
+  try{ const a = JSON.parse(localStorage.getItem(SNAP_KEY) || "[]"); return Array.isArray(a) ? a : []; }
+  catch(_){ return []; }
+}
+function writeSnaps(list){
+  list = list.slice(-SNAP_KEEP);
+  while(list.length){
+    try{ localStorage.setItem(SNAP_KEY, JSON.stringify(list)); return true; }
+    catch(_){ list = list.slice(1); }
+  }
+  try{ localStorage.removeItem(SNAP_KEY); }catch(_){}
+  return false;
+}
+function snapshot(raw, reason){
+  try{
+    const list = readSnaps();
+    if(list.length && list[list.length - 1].raw === raw) return false;
+    let version = null, sessions = null;
+    try{ const o = JSON.parse(raw); version = typeof o.version === "number" ? o.version : 1; sessions = Object.keys(o.sessions || {}).length; }catch(_){}
+    list.push({ at: new Date().toISOString(), reason, version, sessions, raw });
+    return writeSnaps(list);
+  }catch(_){ return false; }
+}
+/* Decide whether this launch takes a copy, from the raw bytes alone. */
+function autoSnapshot(raw){
+  let v = null;
+  try{ const o = JSON.parse(raw); v = typeof o.version === "number" ? o.version : 1; }catch(_){ return snapshot(raw, "unreadable data"); }
+  if(v < SCHEMA) return snapshot(raw, "before upgrade to v" + SCHEMA);
+  const last = readSnaps().pop();
+  if(!last || last.at.slice(0, 10) !== isoToday()) return snapshot(raw, "daily");
+  return false;
+}
+
 function load(){
   let raw = null;
   try{
@@ -942,6 +988,7 @@ function load(){
   }
   if(!raw) return blankState();
   stamp = raw;
+  autoSnapshot(raw);
 
   let s;
   try{
@@ -3377,7 +3424,8 @@ function openSetup(){
   document.getElementById("ulb").onclick = () => { S.unit = "lb"; save(); render(); openSetup(); };
   document.getElementById("ukg").onclick = () => { S.unit = "kg"; save(); render(); openSetup(); };
   document.getElementById("wipe").onclick = () => {
-    if(confirm("Erase every logged session permanently? Export first if you want a copy.")){
+    if(confirm("Erase every logged session? A copy is kept under Backup JSON → Automatic backups.")){
+      snapshot(JSON.stringify(S), "before erase");
       S = blankState();
       try{ localStorage.removeItem(KEY); }catch(_){}
       closeModal(); render(); pulse("Erased");
@@ -3522,6 +3570,33 @@ function openCSV(){
   };
 }
 
+function snapsHTML(){
+  const list = readSnaps();
+  return '<div class="aisec" style="margin-top:16px"><span class="lbl">Automatic backups on this phone</span>' +
+    (list.length ? '<div class="snaps">' + list.map((x, i) => [x, i]).reverse().map(([x, i]) => {
+        const d = new Date(x.at);
+        return '<div class="snap"><span><b>' + fmtShort(iso(d)) + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") +
+          "</b> · " + esc(x.reason) + (x.sessions !== null ? " · " + x.sessions + " sessions" : "") + "</span>" +
+          '<button class="mini" data-snap="' + i + '">Restore</button></div>';
+      }).join("") + "</div>"
+      : '<p class="empty" style="padding:6px 0">None yet — one is taken before every upgrade and once a day.</p>') +
+    "<p style='margin:6px 0 0;font-size:11.5px;color:var(--faint);line-height:1.5'>Taken automatically before each data upgrade and once a day; " +
+    "the last " + SNAP_KEEP + " are kept. They protect against a bad update, not a lost phone — download a JSON now and then for that.</p></div>";
+}
+function restoreSnap(i){
+  const x = readSnaps()[i];
+  if(!x) return;
+  let parsed;
+  try{ parsed = JSON.parse(x.raw); }catch(_){ alert("That copy can't be read."); return; }
+  if(!parsed || typeof parsed.sessions !== "object"){ alert("That copy can't be read."); return; }
+  if(tooNew(parsed)){ alert("That copy was written by a newer version of the app. Update first, then restore it."); return; }
+  if(!confirm("Replace everything with the copy from " + fmtShort(x.at.slice(0, 10)) + " (" + x.reason + ")? Your current state is saved as a copy first.")) return;
+  snapshot(JSON.stringify(S), "before restore");
+  S = Object.assign(blankState(), applyMigrations(parsed));
+  readOnly = false;
+  save(); closeModal(); render(); pulse("Restored");
+}
+
 function openBackup(){
   const json = JSON.stringify(S, null, 2);
   openModal("Backup &amp; Restore",
@@ -3533,8 +3608,10 @@ function openBackup(){
     "</div>" +
     '<textarea class="csvbox" id="jsonbox"></textarea>' +
     "<p style='margin:9px 0 0;font-size:11.5px;color:var(--faint)'>" +
-    "To restore: paste a backup over the text above, then tap Restore.</p>");
+    "To restore: paste a backup over the text above, then tap Restore.</p>" +
+    snapsHTML());
   document.getElementById("jsonbox").value = json;
+  document.querySelectorAll("[data-snap]").forEach(b => b.onclick = () => restoreSnap(+b.dataset.snap));
   document.getElementById("bdl").onclick = async () => {
     pulse(saidDownload(await download("mesocycle-backup-" + isoToday() + ".json",
                                       JSON.stringify(S), "application/json")));
@@ -3549,6 +3626,7 @@ function openBackup(){
         return;
       }
       if(!confirm("Replace all current data with this backup?")) return;
+      snapshot(JSON.stringify(S), "before restore");
       S = Object.assign(blankState(), applyMigrations(parsed));
       readOnly = false;
       save(); closeModal(); render(); pulse("Restored");
