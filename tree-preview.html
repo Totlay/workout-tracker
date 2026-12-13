@@ -164,7 +164,7 @@ function render(){
   app.innerHTML = '<header><svg class="emblem" viewBox="0 0 512 512"><path d="' + ICON.scroll + '"/></svg><div class="kicker">The Grappler’s</div><h1>Codex</h1>' + FLOURISH + "</header>" +
     '<nav class="crumbs">' + crumbs + "</nav>" + body +
     '<section class="legend"><h2>Mastery</h2><div class="row">' + LEVELS.map((l, i) => "<div>" + seal("mount", i) + l + "</div>").join("") + "</div></section>" +
-    '<p class="note">Style preview · sample data · tap a seal to open it<br>Seal art: game-icons.net — Lorc, Delapouite, sbed (CC BY 3.0)</p>';
+    '<p class="note">Style preview · sample data · tap a seal to open it</p>';
 }
 document.addEventListener("click", e => {
   const go = e.target.closest("[data-go]"), cr = e.target.closest("[data-crumb]"), fl = e.target.closest("[data-flip]");
