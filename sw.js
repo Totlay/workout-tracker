@@ -5,7 +5,7 @@
 
    Bump VERSION whenever a shipped file changes: it names a fresh cache,
    and the old one is deleted on activate. */
-const VERSION = "mesocycle-v13";
+const VERSION = "mesocycle-v14";
 const SHELL = [
   "./",
   "./index.html",
@@ -14,7 +14,45 @@ const SHELL = [
   "./icon-512.png",
   "./icon-maskable-512.png",
   "./vendor/anthropic-sdk.js",
-  "./vendor/google-genai.js"
+  "./vendor/google-genai.js",
+  "./vendor/fonts/fell-regular.woff2",
+  "./vendor/fonts/fell-italic.woff2",
+  "./vendor/fonts/fell-sc.woff2",
+  "./tree/badges/back-bronze.svg",
+  "./tree/badges/back-gold.svg",
+  "./tree/badges/back-iron.svg",
+  "./tree/badges/back-radiant.svg",
+  "./tree/badges/back-stone.svg",
+  "./tree/badges/guard-bronze.svg",
+  "./tree/badges/guard-gold.svg",
+  "./tree/badges/guard-iron.svg",
+  "./tree/badges/guard-radiant.svg",
+  "./tree/badges/guard-stone.svg",
+  "./tree/badges/half-bronze.svg",
+  "./tree/badges/half-gold.svg",
+  "./tree/badges/half-iron.svg",
+  "./tree/badges/half-radiant.svg",
+  "./tree/badges/half-stone.svg",
+  "./tree/badges/mount-bronze.svg",
+  "./tree/badges/mount-gold.svg",
+  "./tree/badges/mount-iron.svg",
+  "./tree/badges/mount-radiant.svg",
+  "./tree/badges/mount-stone.svg",
+  "./tree/badges/rune-bronze.svg",
+  "./tree/badges/rune-gold.svg",
+  "./tree/badges/rune-iron.svg",
+  "./tree/badges/rune-radiant.svg",
+  "./tree/badges/rune-stone.svg",
+  "./tree/badges/side-bronze.svg",
+  "./tree/badges/side-gold.svg",
+  "./tree/badges/side-iron.svg",
+  "./tree/badges/side-radiant.svg",
+  "./tree/badges/side-stone.svg",
+  "./tree/badges/standing-bronze.svg",
+  "./tree/badges/standing-gold.svg",
+  "./tree/badges/standing-iron.svg",
+  "./tree/badges/standing-radiant.svg",
+  "./tree/badges/standing-stone.svg"
 ];
 
 self.addEventListener("install", e => {

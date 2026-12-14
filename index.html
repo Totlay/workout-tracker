@@ -107,7 +107,7 @@ html,body{height:100%;overflow:hidden}
   position:fixed;left:0;right:0;bottom:0;z-index:30;
   height:calc(var(--tabh) + env(safe-area-inset-bottom));
   padding-bottom:env(safe-area-inset-bottom);
-  display:grid;grid-template-columns:repeat(3,1fr);
+  display:grid;grid-template-columns:repeat(4,1fr);
   background:var(--veil);border-top:1px solid var(--line);
   backdrop-filter:saturate(180%) blur(14px);-webkit-backdrop-filter:saturate(180%) blur(14px);
 }
@@ -230,9 +230,80 @@ html,body{height:100%;overflow:hidden}
 .act.bad{opacity:.55}
 .viol{color:var(--red);font-size:12px}
 .cstat{text-transform:none;color:var(--accent)}
+.gear{margin-left:auto;font-size:20px;line-height:1;color:var(--dim);padding:2px 4px;align-self:center}
+.gear:active{color:var(--accent)}
+.setupcta{width:100%;height:40px}
+.meter{height:8px;border-radius:4px;background:var(--sunk);border:1px solid var(--line);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--accent)}
 .snaps{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .snap{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2)}
 .snap span{flex:1;min-width:0}
+
+/* ── tree tab: obsidian and gold, whatever the app theme ───── */
+@font-face{font-family:"Fell";src:url(vendor/fonts/fell-regular.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Fell";font-style:italic;src:url(vendor/fonts/fell-italic.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"FellSC";src:url(vendor/fonts/fell-sc.woff2) format("woff2");font-display:swap}
+#pg-tree{--tp:#0e0b08;--tink:#e8d6a6;--tink2:#b9a57a;--tfaint:#6e604a;--trule:#3a2f22;--tgold:#d9ad45;--tgoldhi:#f6dc8f;--tember:#c8643a;
+  background:var(--tp);color:var(--tink);font-family:"Fell",Georgia,serif;position:relative}
+#tree{position:relative;max-width:540px;margin:0 auto;padding:18px 16px 40px;min-height:100%;
+  background:radial-gradient(ellipse 80% 30% at 50% 0%,rgba(217,173,69,.14),transparent 70%)}
+.thead{text-align:center;position:relative}
+.temblem{display:block;width:56px;height:56px;margin:0 auto 4px}
+.tkicker{font-family:"FellSC",serif;letter-spacing:.34em;font-size:11px;color:var(--tember)}
+.th1{font-family:"FellSC",serif;font-weight:400;font-size:34px;letter-spacing:.08em;margin:2px 0 0;line-height:1;color:var(--tgoldhi);text-shadow:0 0 18px rgba(217,173,69,.35);text-transform:none}
+.tflourish{display:block;margin:10px auto 4px;width:200px;height:14px;color:var(--tgold)}
+.tgear{position:absolute;top:0;right:0;color:var(--tink2)}
+.tsearch{display:block;width:100%;margin:10px 0 8px;height:38px;border-radius:19px;border:1px solid var(--trule);background:rgba(255,255,255,.03);
+  color:var(--tink);font-family:"Fell",serif;font-size:15px;padding:0 14px}
+.tsearch::placeholder{color:var(--tfaint);font-style:italic}
+.tsearch:focus{outline:none;border-color:var(--tgold)}
+.tcrumbs{text-align:center;font-style:italic;color:var(--tink2);font-size:15px;margin:4px 0 14px}
+.tcrumbs a{color:inherit;border-bottom:1px solid var(--trule);cursor:pointer}
+.tsep{margin:0 6px;color:var(--tfaint)}
+.tstand{display:flex;justify-content:center;margin-bottom:14px}
+.tcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tcol h2,.tsec h2{font-family:"FellSC",serif;font-weight:400;font-size:13.5px;letter-spacing:.3em;color:var(--tgold);text-align:center;margin:4px 0 10px;
+  padding-bottom:7px;border-bottom:1px solid var(--trule);text-transform:none}
+.tcol h2.mine{color:var(--tgoldhi)}
+.tlist{display:flex;flex-direction:column;gap:11px}
+.tlist.tsingle{max-width:340px;margin:0 auto}
+.titem{display:flex;align-items:center;gap:10px;color:inherit;text-align:left;font-family:"Fell",serif}
+.titem .tnm{font-size:16.5px;line-height:1.15;min-width:0}
+.tsub{display:block;font-style:italic;font-size:12.5px;color:var(--tfaint)}
+.titem.dim .tnm{color:var(--tfaint)}
+.tbadge{flex:0 0 auto;width:54px;height:54px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.tbadge.big{display:block;width:96px;height:96px;margin:0 auto 6px}
+.tcodex h3{font-family:"FellSC",serif;font-weight:400;font-size:26px;letter-spacing:.05em;text-align:center;margin:0;color:var(--tgoldhi);text-transform:none}
+.tlede{font-style:italic;color:var(--tink2);text-align:center;margin:2px 0 8px;font-size:15px}
+.tmast{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:10px 0}
+.tmast button{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--tfaint);font-family:"Fell",serif;font-style:italic;font-size:10.5px;
+  border:1px solid transparent;border-radius:8px;padding:5px 2px;line-height:1.1}
+.tmast button.on{color:var(--tgoldhi);border-color:rgba(217,173,69,.5);background:rgba(217,173,69,.07)}
+.trow{display:flex;justify-content:center;gap:8px;margin:6px 0 14px}
+.ttoggle{font-family:"FellSC",serif;letter-spacing:.14em;font-size:12.5px;color:var(--tgoldhi);border:1px solid rgba(217,173,69,.45);border-radius:999px;padding:6px 14px}
+.topts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.topt{display:flex;gap:8px;align-items:flex-start;text-align:left;color:inherit;font-family:"Fell",serif;font-size:15px;line-height:1.3;width:100%}
+.tarrow{display:block;font-style:italic;font-size:12.5px;color:var(--tember)}
+.tnew{display:flex;gap:6px;margin-top:10px}
+.tnew input{flex:1;min-width:0;height:34px;border-radius:7px;border:1px dashed var(--trule);background:transparent;color:var(--tink);font-family:"Fell",serif;font-size:14px;padding:0 8px}
+.tnew input::placeholder{color:var(--tfaint);font-style:italic}
+.tnew input:focus{outline:none;border-style:solid;border-color:var(--tgold)}
+.tnew button{color:var(--tgold);font-size:18px;padding:0 6px}
+.tsec{margin-top:20px}
+.tadd{display:block;width:100%;margin-top:12px;font-family:"Fell",serif;font-style:italic;font-size:14.5px;color:var(--tink2);border:1px dashed var(--trule);border-radius:8px;padding:8px}
+.tedge{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;color:inherit;font-family:"Fell",serif;font-size:15px;margin:4px 0}
+.tedge svg{width:40px;height:12px;flex:0 0 auto;color:var(--tgold)}
+.tnote{width:100%;min-height:80px;border-radius:8px;border:1px solid var(--trule);background:rgba(255,255,255,.03);color:var(--tink);font-family:"Fell",serif;font-size:15px;padding:8px}
+.tnote:focus{outline:none;border-color:var(--tgold)}
+.tempty{text-align:center;font-style:italic;color:var(--tfaint)}
+.tundo{display:flex;justify-content:center;gap:10px;align-items:center;font-style:italic;color:var(--tink2);font-size:14px;margin:6px 0}
+.tundo button{font-family:"FellSC",serif;letter-spacing:.12em;color:var(--tgoldhi);border-bottom:1px solid var(--tgold)}
+.tgem{flex:0 0 auto;width:12px;height:12px;margin-top:4px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.6) inset;display:inline-block}
+.g0{background:radial-gradient(circle at 35% 30%,#a8a197,#5f5a52 55%,#26231f)}
+.g1{background:radial-gradient(circle at 35% 30%,#e4e8ea,#80878e 55%,#2a2e33)}
+.g2{background:radial-gradient(circle at 35% 30%,#f6c992,#ad6c31 55%,#43260c)}
+.g3{background:radial-gradient(circle at 35% 30%,#fff4c2,#d6a334 55%,#5a390a)}
+.g4{background:radial-gradient(circle at 35% 30%,#fffdf0,#f3cc55 55%,#7a4d0b);box-shadow:0 0 8px 1px rgba(255,220,130,.55)}
 
 /* tap a record to open the session it was set in */
 button.prcell{text-align:left;font:inherit;border-radius:0}
@@ -641,7 +712,7 @@ textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)
 
 <section class="page" id="pg-bjj" aria-label="BJJ journal">
   <div class="top"><div class="top-in">
-    <div class="title" style="margin-top:2px"><h1>BJJ Journal</h1></div>
+    <div class="title" style="margin-top:2px"><h1>BJJ Journal</h1><button class="gear" data-act="setup" aria-label="Setup">⚙</button></div>
     <div class="jstats" id="jstats"></div>
   </div></div>
   <div class="wrap">
@@ -651,9 +722,13 @@ textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)
   </div>
 </section>
 
+<section class="page" id="pg-tree" aria-label="Codex">
+  <div id="tree"></div>
+</section>
+
 <section class="page" id="pg-ana" aria-label="Analysis">
   <div class="top"><div class="top-in">
-    <div class="title" style="margin-top:2px"><h1>Analysis</h1></div>
+    <div class="title" style="margin-top:2px"><h1>Analysis</h1><button class="gear" data-act="setup" aria-label="Setup">⚙</button></div>
   </div></div>
   <div class="wrap">
     <div id="ana"></div>
@@ -664,7 +739,8 @@ textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)
 <nav class="tabbar" id="tabbar">
   <button class="tab on" data-act="tab" data-i="0">Lift</button>
   <button class="tab" data-act="tab" data-i="1">BJJ</button>
-  <button class="tab" data-act="tab" data-i="2">Analysis</button>
+  <button class="tab" data-act="tab" data-i="2">Codex</button>
+  <button class="tab" data-act="tab" data-i="3">Analysis</button>
 </nav>
 
 <div class="saved" id="savepill">Saved</div>
@@ -858,7 +934,7 @@ let readOnly   = false;   /* stored data is NEWER than this build — refuse to 
    To ship either: bump SCHEMA, add the migration under the version
    it upgrades FROM, and never delete an old one. A phone can sit on
    a cached build for months and arrive needing the whole chain. */
-const SCHEMA = 6;
+const SCHEMA = 7;
 
 const MIGRATIONS = {
   /* 1 → 2: multiple programs. Every session logged so far was the 14-day
@@ -895,7 +971,12 @@ const MIGRATIONS = {
     if(!Array.isArray(s.analyses)) s.analyses = [];
     return s;
   },
-  /* e.g. 6: s => { renameExercise(s, "Cable Curls", "Incline Cable Curls"); return s; } */
+  /* 6 → 7: the grappler's codex (BJJ tree), seeded with the base positions. */
+  6: s => {
+    if(!s.tree || typeof s.tree !== "object" || !s.tree.nodes) s.tree = seedTree();
+    return s;
+  },
+  /* e.g. 7: s => { renameExercise(s, "Cable Curls", "Incline Cable Curls"); return s; } */
 };
 
 /* Fold one exercise's history into another, merging rather than
@@ -920,7 +1001,7 @@ function defaultBlocks(){
   return [ { program:FIRST_PROGRAM, start:null }, { program:"liftbjj-1", start:LIFTBJJ_START } ];
 }
 function blankState(){
-  return { version:SCHEMA, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{}, blocks:defaultBlocks(), journal:[], reviews:[], bw:{}, checkins:{}, changelog:[], analyses:[] };
+  return { version:SCHEMA, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{}, blocks:defaultBlocks(), journal:[], reviews:[], bw:{}, checkins:{}, changelog:[], analyses:[], tree:seedTree() };
 }
 
 /* Unparseable data is quarantined, never overwritten — a bad parse is
@@ -1365,6 +1446,7 @@ function render(){
   }
   renderFoot();
   renderFeed();
+  renderTree();
   renderAnalysis();
 }
 
@@ -1543,6 +1625,16 @@ document.addEventListener("input", e => {
     save(true);
     return;
   }
+  if(t.id === "tq"){
+    treeQuery = t.value; renderTree();
+    const q = document.getElementById("tq"); if(q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+    return;
+  }
+  if(t.id === "tnote"){
+    const n = tnode(treePath[treePath.length - 1]);
+    if(n){ n.note = t.value; ttouch(n); save(true); }
+    return;
+  }
   if(t.id === "bw"){
     const v = t.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
     if(v !== t.value) t.value = v;
@@ -1716,6 +1808,7 @@ document.addEventListener("click", e => {
     case "csv":     openCSV();     break;
     case "backup":  openBackup();  break;
     case "closemodal": closeModal(); break;
+    default: if(act && act.startsWith("t-")) treeAction(act, btn);
   }
 });
 
@@ -2636,7 +2729,7 @@ function coachHTML(end){
   const cards = ["trigger_triage", "weekly_check", "block_audit"].map(last).filter(Boolean)
     .sort((a, b) => b.at.localeCompare(a.at)).map(coachCardHTML).join("");
   return '<section class="ana"><div class="anah"><h3>Coach</h3><span class="aimeta">' + esc(modelFor("deep")) + "</span></div>" +
-    (key ? "" : '<p class="aierr">Add a ' + esc(p.name) + " API key in Setup to use the coach.</p>") +
+    (key ? "" : '<button class="sub key setupcta" data-act="setup">Add a ' + esc(p.name) + " API key in Setup →</button>") +
     btn("weekly_check", "Run weekly check") + btn("block_audit", "Run 4-week audit") +
     (flags(end).length ? btn("trigger_triage", "Triage flags") : "") +
     '<div class="aierr" id="coacherr"></div>' + cards +
@@ -2644,7 +2737,286 @@ function coachHTML(end){
 }
 
 /* ═══════════════════════════════════════════════════════════
-   TABS — Lift · BJJ · Analysis
+   TREE — the grappler's codex
+   S.tree.nodes: one node per situation (Mount, Hip-pressure mount…),
+   nested by `parent`. Each node holds options for BOTH sides
+   (side:"top"|"bottom"); an option with `to` leads to another node and
+   is a technique — an arrow between positions. The Top and Bottom
+   columns at the root list the same nodes: one entry, two views.
+   Mastery 0–4 shows as stone, iron, bronze, gold, radiant badges.
+   Tree edits redraw only this tab.
+   ═══════════════════════════════════════════════════════════ */
+const TREE_TIERS = ["stone", "iron", "bronze", "gold", "radiant"];
+const TREE_LEVELS = ["Unseen", "Shown", "Drilling", "Hits in rolling", "Reliable"];
+const TREE_FAMILIES = [["mount", "Mount"], ["side", "Side control"], ["back", "Back"], ["half", "Half guard"],
+  ["guard", "Guard"], ["standing", "Standing"], ["rune", "Other"]];
+const tid = () => "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+function seedTree(){
+  const now = new Date().toISOString(), t = { v:1, nodes:{}, order:{ top:[], bottom:[] } };
+  [["standing", "Standing"], ["mount", "Mount"], ["side", "Side control"], ["back", "Back"], ["half", "Half guard"], ["guard", "Guard"]]
+    .forEach(([id, name]) => t.nodes[id] = { id, name, family:id, parent:null, m:1, sub:"", note:"", opts:[], created:now, updated:now });
+  t.order.top = ["mount", "side", "back", "half", "guard"];
+  t.order.bottom = ["guard", "half", "mount", "side", "back"];
+  return t;
+}
+function T(){
+  if(!S.tree || typeof S.tree !== "object" || !S.tree.nodes) S.tree = seedTree();
+  if(!S.tree.order) S.tree.order = { top:[], bottom:[] };
+  return S.tree;
+}
+const tnode = id => T().nodes[id] || null;
+function tkids(id){
+  return Object.values(T().nodes).filter(n => n.parent === id).sort((a, b) => (a.created || "").localeCompare(b.created || ""));
+}
+function tfamily(n){
+  for(let x = n, i = 0; x && i < 50; x = tnode(x.parent), i++) if(x.family) return x.family;
+  return "rune";
+}
+function tpath(id){
+  const out = [];
+  for(let x = tnode(id), i = 0; x && i < 50; x = tnode(x.parent), i++) out.unshift(x.id);
+  return out;
+}
+function tlabel(id){ return tpath(id).map(i => tnode(i).name).join(" › "); }
+function troots(side){
+  const all = Object.values(T().nodes).filter(n => !n.parent && n.id !== "standing");
+  const ord = (T().order[side] || []).filter(id => tnode(id) && !tnode(id).parent);
+  return ord.map(tnode).concat(all.filter(n => !ord.includes(n.id)).sort((a, b) => (a.created || "").localeCompare(b.created || "")));
+}
+function tdescendants(id){
+  const out = [];
+  const walk = x => tkids(x).forEach(k => { out.push(k.id); walk(k.id); });
+  walk(id);
+  return out;
+}
+function tbadge(n, cls){
+  return '<img class="' + (cls || "tbadge") + '" alt="" src="tree/badges/' + tfamily(n) + "-" + TREE_TIERS[n.m || 0] + '.svg">';
+}
+/* Every option elsewhere that leads into this node: the arrows in. */
+function tincoming(id){
+  const out = [];
+  Object.values(T().nodes).forEach(n => (n.opts || []).forEach(o => { if(o.to === id) out.push({ from:n, opt:o }); }));
+  return out;
+}
+function ttouch(n){ n.updated = new Date().toISOString(); }
+
+let treePath = [], treeSide = "top", treeQuery = "", treeUndo = null;
+
+function tchip(m){ return '<span class="tgem g' + (m || 0) + '"></span>'; }
+function titem(n, side){
+  return '<button class="titem' + (n.m === 0 ? " dim" : "") + '" data-act="t-open" data-id="' + esc(n.id) + '"' + (side ? ' data-side="' + side + '"' : "") + ">" +
+    tbadge(n) + '<span class="tnm">' + esc(n.name) + (n.sub ? '<span class="tsub">' + esc(n.sub) + "</span>" : "") +
+    '<span class="tsub">' + TREE_LEVELS[n.m || 0] + (tkids(n.id).length ? " · " + tkids(n.id).length + " variants" : "") + "</span></span></button>";
+}
+function toptHTML(n, o){
+  const dest = o.to && tnode(o.to);
+  return '<li><button class="topt" data-act="t-opt" data-id="' + esc(n.id) + '" data-oid="' + esc(o.id) + '">' + tchip(o.m) +
+    '<span>' + esc(o.text) + (dest ? '<span class="tarrow">→ ' + esc(dest.name) + (o.toSide ? " · " + o.toSide : "") + "</span>" : "") +
+    (o.note ? '<span class="tsub">' + esc(o.note) + "</span>" : "") + "</span></button></li>";
+}
+const T_FLOURISH = '<svg class="tflourish" viewBox="0 0 200 14" fill="none" stroke="currentColor" stroke-width="1"><path d="M2 7h74M124 7h74"/><path d="M84 7c4-6 12-6 16 0 4 6 12 6 16 0M100 1.5v11" stroke-linecap="round"/><path d="M80 7l-3-3-3 3 3 3z M126 7l-3-3-3 3 3 3z" fill="currentColor"/></svg>';
+
+function renderTree(){
+  const box = document.getElementById("tree");
+  if(!box) return;
+  T();
+  treePath = treePath.filter(id => tnode(id));
+  const here = treePath.length ? tnode(treePath[treePath.length - 1]) : null;
+  const crumbs = '<a data-act="t-crumb" data-i="0">Codex</a>' +
+    treePath.map((id, i) => '<span class="tsep">›</span><a data-act="t-crumb" data-i="' + (i + 1) + '">' + esc(tnode(id).name) + "</a>").join("");
+  let body = "";
+  const q = treeQuery.trim().toLowerCase();
+  if(q){
+    const hits = [];
+    Object.values(T().nodes).forEach(n => {
+      if((n.name + " " + (n.sub || "") + " " + (n.note || "")).toLowerCase().includes(q)) hits.push({ n, what: n.sub || TREE_LEVELS[n.m || 0] });
+      (n.opts || []).forEach(o => { if((o.text + " " + (o.note || "")).toLowerCase().includes(q)) hits.push({ n, what: (o.side === "top" ? "As top: " : "As bottom: ") + o.text }); });
+    });
+    body = '<div class="tcol"><h2>Found ' + hits.length + "</h2>" + (hits.length ? '<div class="tlist">' + hits.slice(0, 40).map(h =>
+      '<button class="titem" data-act="t-open" data-id="' + esc(h.n.id) + '" data-jump="1">' + tbadge(h.n) + '<span class="tnm">' + esc(tlabel(h.n.id)) +
+      '<span class="tsub">' + esc(h.what) + "</span></span></button>").join("") + "</div>" : '<p class="tempty">Nothing matches.</p>') + "</div>";
+  }else if(!here){
+    const st = tnode("standing");
+    body = (st ? '<div class="tstand">' + titem(st) + "</div>" : "") +
+      '<div class="tcols"><div class="tcol"><h2>Top</h2><div class="tlist">' + troots("top").map(n => titem(n, "top")).join("") + "</div></div>" +
+      '<div class="tcol"><h2>Bottom</h2><div class="tlist">' + troots("bottom").map(n => titem(n, "bottom")).join("") + "</div></div></div>" +
+      '<button class="tadd" data-act="t-addroot">+ Add a position</button>';
+  }else{
+    const col = (side, title) => '<div class="tcol"><h2' + (side === treeSide ? ' class="mine"' : "") + ">" + title + "</h2>" +
+      '<ul class="topts">' + (here.opts || []).filter(o => o.side === side).map(o => toptHTML(here, o)).join("") + "</ul>" +
+      '<div class="tnew"><input id="tadd-' + side + '" type="text" placeholder="+ add an option" autocomplete="off">' +
+      '<button data-act="t-addopt" data-side="' + side + '" aria-label="Add">＋</button></div></div>';
+    const cols = treeSide === "top" ? col("top", "As top") + col("bottom", "As bottom") : col("bottom", "As bottom") + col("top", "As top");
+    const out = (here.opts || []).filter(o => o.to && tnode(o.to));
+    const inc = tincoming(here.id);
+    const kids = tkids(here.id);
+    body = '<div class="tcodex">' + tbadge(here, "tbadge big") +
+      "<h3>" + esc(here.name) + "</h3>" + (here.sub ? '<p class="tlede">' + esc(here.sub) + "</p>" : "") +
+      '<div class="tmast">' + TREE_LEVELS.map((l, i) => '<button class="' + (i === (here.m || 0) ? "on" : "") + '" data-act="t-m" data-m="' + i + '">' + tchip(i) + "<span>" + l + "</span></button>").join("") + "</div>" +
+      '<div class="trow"><button class="ttoggle" data-act="t-flip">Seen as ' + treeSide + " · flip</button>" +
+        '<button class="ttoggle" data-act="t-edit">Edit</button></div>' +
+      '<div class="tcols">' + cols + "</div>" +
+      '<div class="tsec"><h2>Variants</h2>' + (kids.length ? '<div class="tlist tsingle">' + kids.map(k => titem(k)).join("") + "</div>" : "") +
+        '<button class="tadd" data-act="t-addkid">+ Add a variant of ' + esc(here.name) + "</button></div>" +
+      (out.length ? '<div class="tsec"><h2>Leads to</h2>' + out.map(o => '<button class="tedge" data-act="t-open" data-id="' + esc(o.to) + '" data-jump="1">' +
+        esc(o.text) + ' <svg viewBox="0 0 46 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M2 6c10-5 22 5 38 0M34 2.5l6 3.5-6 3.5"/></svg> ' +
+        esc(tnode(o.to).name) + (o.toSide ? " · " + o.toSide : "") + "</button>").join("") + "</div>" : "") +
+      (inc.length ? '<div class="tsec"><h2>Ways in</h2>' + inc.map(x => '<button class="tedge" data-act="t-open" data-id="' + esc(x.from.id) + '" data-jump="1">' +
+        esc(x.from.name) + " · " + x.opt.side + ' <svg viewBox="0 0 46 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M2 6c10-5 22 5 38 0M34 2.5l6 3.5-6 3.5"/></svg> ' +
+        esc(x.opt.text) + "</button>").join("") + "</div>" : "") +
+      '<div class="tsec"><h2>Notes</h2><textarea id="tnote" class="tnote" placeholder="Anything about ' + esc(here.name) + '…">' + esc(here.note || "") + "</textarea></div></div>";
+  }
+  box.innerHTML =
+    '<header class="thead"><img class="temblem" alt="" src="tree/badges/standing-radiant.svg"><div class="tkicker">The Grappler’s</div><h1 class="th1">Codex</h1>' + T_FLOURISH +
+      '<button class="gear tgear" data-act="setup" aria-label="Setup">⚙</button></header>' +
+    '<input id="tq" class="tsearch" type="search" placeholder="Search the codex…" value="' + esc(treeQuery) + '" autocomplete="off">' +
+    (treeUndo ? '<div class="tundo">' + esc(treeUndo.label) + ' <button data-act="t-undo">Undo</button></div>' : "") +
+    (q ? "" : '<nav class="tcrumbs">' + crumbs + "</nav>") + body;
+}
+
+/* ── editing ──────────────────────────────────────────────── */
+function treeSave(){ save(true); renderTree(); }
+function nodeOptions(excl){
+  const bad = new Set(excl || []);
+  return Object.values(T().nodes).filter(n => !bad.has(n.id)).map(n => ({ id:n.id, label: tlabel(n.id) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+function openNewNode(parentId){
+  const parent = parentId ? tnode(parentId) : null;
+  openModal(parent ? "New variant of " + esc(parent.name) : "New position",
+    '<label class="fld"><span class="lbl">Name</span><input type="text" id="tn-name" placeholder="' + (parent ? "e.g. Hip-pressure mount" : "e.g. Turtle") + '"></label>' +
+    '<label class="fld"><span class="lbl">Short description (optional)</span><input type="text" id="tn-sub" placeholder="e.g. heavy hips, knees pinched"></label>' +
+    (parent ? "" : '<div class="fld"><span class="lbl">Emblem</span><div class="chips" id="tn-fam">' +
+      TREE_FAMILIES.map(([f, l], i) => '<button class="chip' + (f === "rune" ? " on" : "") + '" data-fam="' + f + '">' + l + "</button>").join("") + "</div></div>") +
+    '<button class="big-btn" id="tn-save">Add</button>');
+  const fam = document.getElementById("tn-fam");
+  if(fam) fam.onclick = ev => { const b = ev.target.closest("[data-fam]"); if(!b) return; fam.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === b)); };
+  document.getElementById("tn-name").focus();
+  document.getElementById("tn-save").onclick = () => {
+    const name = document.getElementById("tn-name").value.trim();
+    if(!name) return;
+    const now = new Date().toISOString(), id = tid();
+    T().nodes[id] = { id, name, sub: document.getElementById("tn-sub").value.trim(), note:"", opts:[], m:1,
+      parent: parent ? parent.id : null, family: parent ? null : (fam.querySelector(".chip.on") || {}).dataset.fam || "rune", created:now, updated:now };
+    if(!parent){ T().order.top.push(id); T().order.bottom.push(id); }
+    closeModal(); treeSave(); pulse("Added");
+  };
+}
+function openNodeEdit(id){
+  const n = tnode(id);
+  if(!n) return;
+  const banned = [id].concat(tdescendants(id));
+  const kidsN = tdescendants(id).length;
+  openModal("Edit · " + esc(n.name),
+    '<label class="fld"><span class="lbl">Name</span><input type="text" id="te-name" value="' + esc(n.name) + '"></label>' +
+    '<label class="fld"><span class="lbl">Short description</span><input type="text" id="te-sub" value="' + esc(n.sub || "") + '"></label>' +
+    '<label class="fld"><span class="lbl">Sits under</span><select id="te-parent"><option value="">— top level —</option>' +
+      nodeOptions(banned).map(o => '<option value="' + esc(o.id) + '"' + (o.id === n.parent ? " selected" : "") + ">" + esc(o.label) + "</option>").join("") + "</select></label>" +
+    (!n.parent ? '<div class="fld"><span class="lbl">Emblem</span><div class="chips" id="te-fam">' +
+      TREE_FAMILIES.map(([f, l]) => '<button class="chip' + (f === (n.family || "rune") ? " on" : "") + '" data-fam="' + f + '">' + l + "</button>").join("") + "</div></div>" : "") +
+    '<div class="subacts"><button class="sub key" id="te-save">Save</button><button class="sub" id="te-del" style="color:var(--red);border-color:var(--red)">Delete' +
+      (kidsN ? " (+" + kidsN + " inside)" : "") + "</button></div>");
+  const fam = document.getElementById("te-fam");
+  if(fam) fam.onclick = ev => { const b = ev.target.closest("[data-fam]"); if(!b) return; fam.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === b)); };
+  document.getElementById("te-save").onclick = () => {
+    const name = document.getElementById("te-name").value.trim();
+    if(!name) return;
+    const np = document.getElementById("te-parent").value || null;
+    n.name = name; n.sub = document.getElementById("te-sub").value.trim();
+    if(np !== n.parent){
+      const wasRoot = !n.parent, oldFamily = tfamily(n);
+      n.parent = np;
+      if(!np && !n.family) n.family = oldFamily;   /* a node moved to the top keeps its emblem */
+      if(np && wasRoot){ T().order.top = T().order.top.filter(x => x !== id); T().order.bottom = T().order.bottom.filter(x => x !== id); }
+      if(!np && !wasRoot){ T().order.top.push(id); T().order.bottom.push(id); }
+      treePath = tpath(id);
+    }
+    if(fam) n.family = (fam.querySelector(".chip.on") || {}).dataset.fam || n.family;
+    ttouch(n); closeModal(); treeSave(); pulse("Saved");
+  };
+  document.getElementById("te-del").onclick = () => {
+    if(!confirm("Delete " + n.name + (kidsN ? " and the " + kidsN + " variants inside it" : "") + "? You can undo right after.")) return;
+    treeUndo = { label: "Deleted " + n.name + ".", tree: JSON.parse(JSON.stringify(T())), path: treePath.slice() };
+    const gone = new Set([id].concat(tdescendants(id)));
+    gone.forEach(x => delete T().nodes[x]);
+    Object.values(T().nodes).forEach(m => (m.opts || []).forEach(o => { if(gone.has(o.to)){ o.to = null; o.toSide = null; } }));
+    T().order.top = T().order.top.filter(x => !gone.has(x)); T().order.bottom = T().order.bottom.filter(x => !gone.has(x));
+    treePath = treePath.filter(x => !gone.has(x));
+    closeModal(); treeSave();
+  };
+}
+function openOptEdit(nodeId, oid){
+  const n = tnode(nodeId), o = n && (n.opts || []).find(x => x.id === oid);
+  if(!o) return;
+  openModal("Option · " + esc(n.name),
+    '<label class="fld"><span class="lbl">Option</span><input type="text" id="to-text" value="' + esc(o.text) + '"></label>' +
+    '<div class="fld"><span class="lbl">Side</span><div class="seg"><button id="to-top" class="' + (o.side === "top" ? "on" : "") + '">As top</button>' +
+      '<button id="to-bot" class="' + (o.side === "bottom" ? "on" : "") + '">As bottom</button></div></div>' +
+    '<div class="fld"><span class="lbl">Mastery</span><div class="chips" id="to-m">' +
+      TREE_LEVELS.map((l, i) => '<button class="chip' + (i === (o.m || 0) ? " on" : "") + '" data-m="' + i + '">' + l + "</button>").join("") + "</div></div>" +
+    '<label class="fld"><span class="lbl">Leads to (makes it a technique)</span><select id="to-to"><option value="">— stays here —</option>' +
+      nodeOptions([]).map(x => '<option value="' + esc(x.id) + '"' + (x.id === o.to ? " selected" : "") + ">" + esc(x.label) + "</option>").join("") + "</select></label>" +
+    '<div class="fld"><span class="lbl">…ending up as</span><div class="seg"><button id="to-ts-top" class="' + (o.toSide === "top" ? "on" : "") + '">Top</button>' +
+      '<button id="to-ts-bot" class="' + (o.toSide === "bottom" ? "on" : "") + '">Bottom</button></div></div>' +
+    '<label class="fld"><span class="lbl">Detail</span><input type="text" id="to-note" value="' + esc(o.note || "") + '" placeholder="key detail, grip, timing…"></label>' +
+    '<div class="subacts"><button class="sub key" id="to-save">Save</button><button class="sub" id="to-del" style="color:var(--red);border-color:var(--red)">Delete</button></div>');
+  let side = o.side, toSide = o.toSide || null;
+  const segs = (a, b, v) => { document.getElementById(a).classList.toggle("on", v === "top"); document.getElementById(b).classList.toggle("on", v === "bottom"); };
+  document.getElementById("to-top").onclick = () => { side = "top"; segs("to-top", "to-bot", side); };
+  document.getElementById("to-bot").onclick = () => { side = "bottom"; segs("to-top", "to-bot", side); };
+  document.getElementById("to-ts-top").onclick = () => { toSide = toSide === "top" ? null : "top"; segs("to-ts-top", "to-ts-bot", toSide); };
+  document.getElementById("to-ts-bot").onclick = () => { toSide = toSide === "bottom" ? null : "bottom"; segs("to-ts-top", "to-ts-bot", toSide); };
+  const mc = document.getElementById("to-m");
+  mc.onclick = ev => { const b = ev.target.closest("[data-m]"); if(!b) return; mc.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === b)); };
+  document.getElementById("to-save").onclick = () => {
+    const text = document.getElementById("to-text").value.trim();
+    if(!text) return;
+    o.text = text; o.side = side; o.m = +((mc.querySelector(".chip.on") || {}).dataset.m || 0);
+    o.to = document.getElementById("to-to").value || null; o.toSide = o.to ? toSide : null;
+    o.note = document.getElementById("to-note").value.trim();
+    ttouch(n); closeModal(); treeSave(); pulse("Saved");
+  };
+  document.getElementById("to-del").onclick = () => {
+    treeUndo = { label: "Deleted “" + o.text + "”.", tree: JSON.parse(JSON.stringify(T())), path: treePath.slice() };
+    n.opts = n.opts.filter(x => x.id !== oid);
+    ttouch(n); closeModal(); treeSave();
+  };
+}
+function addOption(side){
+  const n = tnode(treePath[treePath.length - 1]), inp = document.getElementById("tadd-" + side);
+  if(!n || !inp || !inp.value.trim()) return;
+  n.opts = n.opts || [];
+  n.opts.push({ id: tid(), side, text: inp.value.trim(), m:1, to:null, toSide:null, note:"" });
+  ttouch(n); treeSave();
+  const again = document.getElementById("tadd-" + side); if(again) again.focus();
+}
+function treeAction(act, btn){
+  switch(act){
+    case "t-open": {
+      const id = btn.dataset.id;
+      if(btn.dataset.jump){ treePath = tpath(id); treeQuery = ""; }
+      else treePath.push(id);
+      if(btn.dataset.side) treeSide = btn.dataset.side;
+      treeUndo = null; renderTree(); const pg = document.getElementById("pg-tree"); if(pg) pg.scrollTop = 0;
+      break;
+    }
+    case "t-crumb": treePath = treePath.slice(0, +btn.dataset.i); treeUndo = null; renderTree(); break;
+    case "t-flip":  treeSide = treeSide === "top" ? "bottom" : "top"; renderTree(); break;
+    case "t-m": { const n = tnode(treePath[treePath.length - 1]); if(n){ n.m = +btn.dataset.m; ttouch(n); treeSave(); } break; }
+    case "t-addopt": addOption(btn.dataset.side); break;
+    case "t-opt":   openOptEdit(btn.dataset.id, btn.dataset.oid); break;
+    case "t-addkid": openNewNode(treePath[treePath.length - 1]); break;
+    case "t-addroot": openNewNode(null); break;
+    case "t-edit":  openNodeEdit(treePath[treePath.length - 1]); break;
+    case "t-undo":
+      if(treeUndo){ S.tree = treeUndo.tree; treePath = treeUndo.path; treeUndo = null; treeSave(); pulse("Restored"); }
+      break;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   TABS — Lift · BJJ · Codex · Analysis
    The pager is a horizontal scroll-snap strip, so a swipe and a tap on
    the bar end in the same place. `tab` follows the scroll position.
    ═══════════════════════════════════════════════════════════ */
@@ -3291,7 +3663,8 @@ function renderReviewBox(){
       pc.map(([p, n]) => '<span class="chip static">' + esc(p) + " ×" + n + "</span>").join("") + "</div></div>" : "") +
     '<button class="sub" id="jrev" data-act="jreview"' + (apiKey() ? "" : " disabled") + ">" +
       (last ? "Run game review again" : "Run game review") + "</button>" +
-    '<div class="aierr" id="jreverr">' + (apiKey() ? "" : "Add a " + provider().name + " API key in Setup to run reviews.") + "</div>" +
+    (apiKey() ? "" : '<button class="sub key setupcta" data-act="setup">Add a ' + esc(provider().name) + " API key in Setup →</button>") +
+    '<div class="aierr" id="jreverr"></div>' +
     (last ? '<details class="revcard" open><summary>Game review · ' + fmtShort(last.at.slice(0, 10)) + "</summary>" + reviewHTML(last) + "</details>" : "");
 }
 
@@ -3343,6 +3716,26 @@ function setProgram(id){
   save(); closeModal(); render();
 }
 
+/* How much of the browser's per-site storage (about 5 MB) the app uses.
+   localStorage holds UTF-16, so each character is 2 bytes. */
+function storageUse(){
+  let data = 0, snaps = 0, other = 0;
+  try{
+    for(let i = 0; i < localStorage.length; i++){
+      const k = localStorage.key(i), b = (k.length + (localStorage.getItem(k) || "").length) * 2;
+      if(k === KEY) data += b; else if(k === SNAP_KEY) snaps += b; else other += b;
+    }
+  }catch(_){}
+  return { data, snaps, other, total: data + snaps + other };
+}
+function storageHTML(){
+  const u = storageUse(), mb = b => (b / 1048576).toFixed(b < 104858 ? 2 : 1);
+  const pct = Math.min(100, u.total / (5 * 1048576) * 100);
+  return '<div class="meter"><i style="width:' + Math.max(1, pct).toFixed(1) + '%"></i></div>' +
+    '<span class="help">' + mb(u.total) + " MB of about 5 MB · your log " + mb(u.data) + " MB · automatic backups " + mb(u.snaps) + " MB. " +
+    "App files (fonts, badges) are stored separately and don't count.</span>";
+}
+
 function openSetup(){
   if(!Array.isArray(S.blocks) || !S.blocks.length) S.blocks = defaultBlocks();
   const timeline = blocks().map((b, i) => {
@@ -3388,6 +3781,7 @@ function openSetup(){
             "</select></label>").join("") +
           '<span class="help">Flash is fast and cheap for structuring entries; Carbon is the strongest for reviews and analysis.</span></div>'
       : "") +
+    '<div class="fld"><span class="lbl">Storage on this phone</span>' + storageHTML() + "</div>" +
     '<div class="fld"><span class="lbl">Danger</span>' +
       '<button class="sub" id="wipe" style="width:100%;color:var(--red);border-color:var(--red)">Erase all data</button></div>');
 
@@ -3637,6 +4031,7 @@ function openBackup(){
 }
 
 document.addEventListener("keydown", e => {
+  if(e.key === "Enter" && e.target && /^tadd-(top|bottom)$/.test(e.target.id)){ e.preventDefault(); addOption(e.target.id.slice(5)); return; }
   if(e.key === "Escape") closeModal();
   if(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
   if(tab !== 0 || document.querySelector("[data-scrim]")) return;

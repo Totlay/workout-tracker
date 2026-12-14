@@ -24,6 +24,8 @@ EMBLEMS = {
   "back":     ("stroke", "M60 86 c-12 -1 -19 -10 -19 -21 c0 -12 9 -21 21 -21 c11 0 18 8 18 17 c0 9 -7 15 -15 15 c-7 0 -12 -5 -12 -11 c0 -5 4 -9 9 -9"),
   # heater shield with a boss: guard
   "guard":    ("fill", "M64 34 l22 7 v14 c0 15 -9 26 -22 32 c-13 -6 -22 -17 -22 -32 v-14 z M64 50 a7 7 0 1 0 .01 0"),
+  # carved rune stone: any position outside the six families
+  "rune":     ("fill", "M64 32 l19 32 -19 32 -19 -32 z M64 45 v38 M54 56 l10 8 10 -8 M56 72 l8 -6 8 6"),
   # shield split by a crack, right half fallen: half guard
   "half":     ("fill", "M62 34 l-20 6.5 v14.5 c0 15 8 26 20 32 l-4 -10 5 -7 -5 -8 5 -8 -4 -9 z M70 37 l17 5 v13 c0 12 -6 21 -15 27 l3 -9 -5 -7 5 -8 -5 -7 z"),
 }
