@@ -146,8 +146,25 @@ The **Codex** tab is a nested map of positions that grows with what you learn.
 - **Editing** works entirely on the phone and offline: add a position, a
   variant or an option; rename; move (no cycles); delete with **Undo**.
   There's also search and per-node notes. Tree edits redraw only this tab.
-- Schema 7 adds `S.tree`, seeded with Standing, Mount, Side control, Back,
-  Half guard and Guard. It's part of Backup JSON and the automatic backups.
+- Schema 7 adds `S.tree`. Schema 8 merges in the **fundamentals map** (`SEED_NODES`,
+  `SEED_EDGES`): 24 positions with map coordinates and 44 typed techniques.
+  The basics start at Shown and the rest is locked. `mergeSeed()` goes by id
+  and never overwrites or duplicates anything you've changed. The tree is
+  part of Backup JSON and the automatic backups.
+- **Map view** (List | Map): [Cytoscape.js](https://js.cytoscape.org) 3.35.1
+  plus `cytoscape-edgehandles`, vendored **unminified** in
+  `vendor/cytoscape-bundle.js` so it can be patched if ever needed (MIT,
+  licences alongside). The map is only a view of `S.tree`.
+  - **View:** tap a badge to open it, tap an arrow to edit it, pinch to zoom.
+  - **Move:** drag badges to arrange; `x`/`y` are saved.
+  - **Connect:** drag from one badge to another to create a technique.
+  - Arrows are coloured by type (pass, sweep, escape, transition, takedown,
+    control), and ▲ marks top's moves, ▼ bottom's. Locked techniques are
+    dashed. Glow (underlay) grows by tier. Submissions show as **⚔ n/m** on
+    their position instead of lines to Finish.
+  - **Fog of war:** unlocked positions show. A position at **Drilling** or above
+    reveals its variants and the positions its techniques lead to, as dim
+    frontier. **Show all** lifts the fog.
 
 ## Coach (AI judgement on the computed numbers)
 

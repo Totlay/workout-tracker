@@ -5,7 +5,7 @@
 
    Bump VERSION whenever a shipped file changes: it names a fresh cache,
    and the old one is deleted on activate. */
-const VERSION = "mesocycle-v14";
+const VERSION = "mesocycle-v15";
 const SHELL = [
   "./",
   "./index.html",
@@ -18,11 +18,17 @@ const SHELL = [
   "./vendor/fonts/fell-regular.woff2",
   "./vendor/fonts/fell-italic.woff2",
   "./vendor/fonts/fell-sc.woff2",
+  "./vendor/cytoscape-bundle.js",
   "./tree/badges/back-bronze.svg",
   "./tree/badges/back-gold.svg",
   "./tree/badges/back-iron.svg",
   "./tree/badges/back-radiant.svg",
   "./tree/badges/back-stone.svg",
+  "./tree/badges/finish-bronze.svg",
+  "./tree/badges/finish-gold.svg",
+  "./tree/badges/finish-iron.svg",
+  "./tree/badges/finish-radiant.svg",
+  "./tree/badges/finish-stone.svg",
   "./tree/badges/guard-bronze.svg",
   "./tree/badges/guard-gold.svg",
   "./tree/badges/guard-iron.svg",

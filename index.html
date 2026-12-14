@@ -298,6 +298,19 @@ html,body{height:100%;overflow:hidden}
 .tempty{text-align:center;font-style:italic;color:var(--tfaint)}
 .tundo{display:flex;justify-content:center;gap:10px;align-items:center;font-style:italic;color:var(--tink2);font-size:14px;margin:6px 0}
 .tundo button{font-family:"FellSC",serif;letter-spacing:.12em;color:var(--tgoldhi);border-bottom:1px solid var(--tgold)}
+.tviews{display:grid;grid-template-columns:1fr 1fr;gap:0;max-width:220px;margin:12px auto 4px;border:1px solid rgba(217,173,69,.45);border-radius:999px;overflow:hidden}
+.tviews button{font-family:"FellSC",serif;letter-spacing:.16em;font-size:13px;color:var(--tink2);padding:6px 0}
+.tviews button.on{background:rgba(217,173,69,.16);color:var(--tgoldhi)}
+.tmapbar{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 0 4px}
+.tmapbar button{font-family:"FellSC",serif;letter-spacing:.1em;font-size:12px;color:var(--tink2);border:1px solid var(--trule);border-radius:999px;padding:5px 12px}
+.tmapbar button.on{color:var(--tgoldhi);border-color:rgba(217,173,69,.6);background:rgba(217,173,69,.1)}
+.tmaphint{text-align:center;font-style:italic;font-size:12.5px;color:var(--tfaint);margin:2px 0 8px}
+.tmap{height:64vh;min-height:360px;border:1px solid var(--trule);border-radius:12px;touch-action:none;
+  background:radial-gradient(ellipse at 50% 20%,rgba(217,173,69,.07),transparent 60%),#0b0907}
+.tcount{text-align:center;font-style:italic;font-size:13px;color:var(--tink2);margin:8px 0 4px}
+.tlegend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;font-size:11.5px;color:var(--tink2);font-style:italic}
+.tlegend i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.tlegend i.dash{background:repeating-linear-gradient(90deg,#8a7a5e 0 4px,transparent 4px 8px)}
 .tgem{flex:0 0 auto;width:12px;height:12px;margin-top:4px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.6) inset;display:inline-block}
 .g0{background:radial-gradient(circle at 35% 30%,#a8a197,#5f5a52 55%,#26231f)}
 .g1{background:radial-gradient(circle at 35% 30%,#e4e8ea,#80878e 55%,#2a2e33)}
@@ -934,7 +947,7 @@ let readOnly   = false;   /* stored data is NEWER than this build — refuse to 
    To ship either: bump SCHEMA, add the migration under the version
    it upgrades FROM, and never delete an old one. A phone can sit on
    a cached build for months and arrive needing the whole chain. */
-const SCHEMA = 7;
+const SCHEMA = 8;
 
 const MIGRATIONS = {
   /* 1 → 2: multiple programs. Every session logged so far was the 14-day
@@ -976,7 +989,14 @@ const MIGRATIONS = {
     if(!s.tree || typeof s.tree !== "object" || !s.tree.nodes) s.tree = seedTree();
     return s;
   },
-  /* e.g. 7: s => { renameExercise(s, "Cable Curls", "Incline Cable Curls"); return s; } */
+  /* 7 → 8: the fundamentals map — positions with map coordinates and
+     typed techniques between them, merged by id into whatever exists. */
+  7: s => {
+    if(!s.tree || typeof s.tree !== "object" || !s.tree.nodes) s.tree = seedTree();
+    mergeSeed(s.tree);
+    return s;
+  },
+  /* e.g. 8: s => { renameExercise(s, "Cable Curls", "Incline Cable Curls"); return s; } */
 };
 
 /* Fold one exercise's history into another, merging rather than
@@ -995,13 +1015,127 @@ function renameExercise(state, from, to){
   return state;
 }
 
+/* The codex seed lives up here: load() runs before the rest of the script,
+   and a fresh install or the schema-8 upgrade both need it. */
+/* ── the fundamentals map (seed v2) ─────────────────────────
+   Positions with map coordinates, and techniques as options that lead
+   somewhere. Basic positions and links start at Shown; everything
+   else starts locked (Unseen) as frontier to unlock. Merged into an
+   existing tree by id: nothing you added or changed is overwritten. */
+const SEED_NODES = [
+  // id, name, parent, family, mastery, x, y, sub
+  ["standing", "Standing", null, "standing", 1, 0, 0, ""],
+  ["guard", "Guard", null, "guard", 1, -200, 170, ""],
+  ["closed", "Closed guard", "guard", null, 1, -330, 270, "legs locked behind the back"],
+  ["open", "Open guard", "guard", null, 1, -150, 300, "feet and hooks, no lock"],
+  ["butterfly", "Butterfly guard", "open", null, 0, -280, 410, "hooks inside the thighs"],
+  ["dlr", "De La Riva", "open", null, 0, -170, 450, "outside hook on the lead leg"],
+  ["slx", "Single-leg X", "open", null, 0, -50, 420, "trapping one leg"],
+  ["half", "Half guard", null, "half", 1, 190, 270, ""],
+  ["kneeshield", "Knee shield", "half", null, 0, 330, 330, "knee across the chest"],
+  ["uhalf", "Underhook half", "half", null, 0, 270, 420, "bottom player has the underhook"],
+  ["deephalf", "Deep half", "half", null, 0, 140, 430, "under the hips"],
+  ["legs", "Leg entanglements", null, "rune", 0, 60, 520, "ashi garami and friends"],
+  ["side", "Side control", null, "side", 1, -200, 620, ""],
+  ["kesa", "Kesa gatame", "side", null, 0, -360, 640, "scarf hold"],
+  ["northsouth", "North-south", "side", null, 0, -330, 760, ""],
+  ["kob", "Knee on belly", "side", null, 0, -160, 770, ""],
+  ["mount", "Mount", null, "mount", 1, 170, 650, ""],
+  ["highmount", "High mount", "mount", null, 0, 320, 700, "knees under the armpits"],
+  ["smount", "S-mount", "mount", null, 0, 330, 810, ""],
+  ["techmount", "Technical mount", "mount", null, 0, 190, 800, ""],
+  ["turtle", "Turtle", null, "rune", 0, -330, 900, "on knees and elbows"],
+  ["fhl", "Front headlock", "turtle", null, 0, -470, 980, ""],
+  ["back", "Back", null, "back", 1, 0, 940, "seatbelt and hooks"],
+  ["bodytri", "Body triangle", "back", null, 0, 150, 1010, ""],
+  ["finish", "Finish", null, "finish", 1, 0, 1170, "the submission lands"]
+];
+const SEED_EDGES = [
+  // id, from, side (who does it), text, to, toSide, kind, mastery
+  ["e-pull", "standing", "bottom", "Pull guard", "guard", "bottom", "transition", 1],
+  ["e-td", "standing", "top", "Takedown", "side", "top", "takedown", 0],
+  ["e-open", "closed", "top", "Open the guard", "open", "top", "pass", 1],
+  ["e-scissor", "closed", "bottom", "Scissor sweep", "mount", "top", "sweep", 0],
+  ["e-hipbump", "closed", "bottom", "Hip bump sweep", "mount", "top", "sweep", 0],
+  ["e-cg-tri", "closed", "bottom", "Triangle", "finish", null, "submission", 0],
+  ["e-cg-arm", "closed", "bottom", "Armbar", "finish", null, "submission", 0],
+  ["e-cg-kim", "closed", "bottom", "Kimura", "finish", null, "submission", 0],
+  ["e-tohalf", "open", "top", "Pass to half guard", "half", "top", 'pass', 1],
+  ["e-kneecut", "open", "top", "Knee cut pass", "side", "top", "pass", 0],
+  ["e-torreando", "open", "top", "Torreando pass", "side", "top", "pass", 0],
+  ["e-bfly", "butterfly", "bottom", "Butterfly sweep", "side", "top", "sweep", 0],
+  ["e-bolo", "dlr", "bottom", "Berimbolo", "back", "top", "sweep", 0],
+  ["e-slx", "slx", "bottom", "SLX sweep", "side", "top", "sweep", 0],
+  ["e-slx-legs", "slx", "bottom", "Enter the legs", "legs", "bottom", "transition", 0],
+  ["e-halfpass", "half", "top", "Pass to side control", "side", "top", "pass", 1],
+  ["e-halfmount", "half", "top", "Pass to mount", "mount", "top", "pass", 0],
+  ["e-regard", "half", "bottom", "Recover full guard", "guard", "bottom", "escape", 0],
+  ["e-oldschool", "half", "bottom", "Old-school sweep", "half", "top", "sweep", 0],
+  ["e-uhalf-back", "uhalf", "bottom", "Take the back", "back", "top", "transition", 0],
+  ["e-waiter", "deephalf", "bottom", "Waiter sweep", "side", "top", "sweep", 0],
+  ["e-heel", "legs", "bottom", "Heel hook", "finish", null, "submission", 0],
+  ["e-ankle", "legs", "bottom", "Straight ankle lock", "finish", null, "submission", 0],
+  ["e-stepmount", "side", "top", "Step to mount", "mount", "top", "transition", 1],
+  ["e-kob", "side", "top", "Knee on belly", "kob", "top", "transition", 0],
+  ["e-side-kim", "side", "top", "Kimura", "finish", null, "submission", 0],
+  ["e-side-back", "side", "top", "Take the back as they turn", "back", "top", "transition", 0],
+  ["e-side-reguard", "side", "bottom", "Recover guard", "guard", "bottom", "escape", 0],
+  ["e-side-turtle", "side", "bottom", "Turn to turtle", "turtle", "bottom", "escape", 0],
+  ["e-kob-mount", "kob", "top", "Step to mount", "mount", "top", "transition", 0],
+  ["e-ns-choke", "northsouth", "top", "North-south choke", "finish", null, "submission", 0],
+  ["e-mount-back", "mount", "top", "Take the back as they turn", "back", "top", "transition", 1],
+  ["e-mount-high", "mount", "top", "Climb to high mount", "highmount", "top", "transition", 0],
+  ["e-mount-arm", "mount", "top", "Armbar", "finish", null, "submission", 0],
+  ["e-mount-atri", "mount", "top", "Arm triangle", "finish", null, "submission", 0],
+  ["e-upa", "mount", "bottom", "Upa (trap and roll)", "guard", "top", "escape", 0],
+  ["e-elbowknee", "mount", "bottom", "Elbow–knee escape", "half", "bottom", "escape", 0],
+  ["e-smount-arm", "smount", "top", "Armbar", "finish", null, "submission", 0],
+  ["e-turtle-back", "turtle", "top", "Take the back", "back", "top", "transition", 0],
+  ["e-turtle-fhl", "turtle", "top", "Front headlock", "fhl", "top", "transition", 0],
+  ["e-turtle-reguard", "turtle", "bottom", "Re-guard", "guard", "bottom", "escape", 0],
+  ["e-guillotine", "fhl", "top", "Guillotine", "finish", null, "submission", 0],
+  ["e-rnc", "back", "top", "Rear naked choke", "finish", null, "submission", 0],
+  ["e-back-escape", "back", "bottom", "Escape to their guard", "guard", "top", "escape", 0]
+];
+const SEED_ORDER = { top: ["mount", "side", "back", "half", "guard", "turtle", "legs"], bottom: ["guard", "half", "mount", "side", "back", "turtle", "legs"] };
+/* Merge the seed into a tree by id. Existing nodes keep everything the user
+   set; they only gain map coordinates they lack. Existing options with a
+   seed id, or the same text on the same side, are left alone. */
+function mergeSeed(t){
+  const now = new Date().toISOString();
+  SEED_NODES.forEach(([id, name, parent, family, m, x, y, sub]) => {
+    const n = t.nodes[id];
+    if(!n) t.nodes[id] = { id, name, parent, family, m, x, y, sub, note:"", opts:[], created:now, updated:now };
+    else if(typeof n.x !== "number"){ n.x = x; n.y = y; }
+  });
+  SEED_EDGES.forEach(([id, from, side, text, to, toSide, kind, m]) => {
+    const n = t.nodes[from];
+    if(!n || !t.nodes[to]) return;
+    n.opts = n.opts || [];
+    if(n.opts.some(o => o.id === id || (o.side === side && o.text.toLowerCase() === text.toLowerCase()))) return;
+    n.opts.push({ id, side, text, m, to, toSide, kind, note:"" });
+  });
+  t.order = t.order || { top:[], bottom:[] };
+  ["top", "bottom"].forEach(k => SEED_ORDER[k].forEach(id => { if(t.nodes[id] && !t.nodes[id].parent && !t.order[k].includes(id)) t.order[k].push(id); }));
+  return t;
+}
+
+function seedTree(){
+  const now = new Date().toISOString(), t = { v:1, nodes:{}, order:{ top:[], bottom:[] } };
+  [["standing", "Standing"], ["mount", "Mount"], ["side", "Side control"], ["back", "Back"], ["half", "Half guard"], ["guard", "Guard"]]
+    .forEach(([id, name]) => t.nodes[id] = { id, name, family:id, parent:null, m:1, sub:"", note:"", opts:[], created:now, updated:now });
+  t.order.top = ["mount", "side", "back", "half", "guard"];
+  t.order.bottom = ["guard", "half", "mount", "side", "back"];
+  return t;
+}
+
 /* Program timeline: each block runs from its start date until the next
    block starts. The first block has no start — it covers everything before. */
 function defaultBlocks(){
   return [ { program:FIRST_PROGRAM, start:null }, { program:"liftbjj-1", start:LIFTBJJ_START } ];
 }
 function blankState(){
-  return { version:SCHEMA, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{}, blocks:defaultBlocks(), journal:[], reviews:[], bw:{}, checkins:{}, changelog:[], analyses:[], tree:seedTree() };
+  return { version:SCHEMA, anchorDate:isoToday(), anchorDay:1, unit:"lb", sessions:{}, blocks:defaultBlocks(), journal:[], reviews:[], bw:{}, checkins:{}, changelog:[], analyses:[], tree:mergeSeed(seedTree()) };
 }
 
 /* Unparseable data is quarantined, never overwritten — a bad parse is
@@ -2749,17 +2883,11 @@ function coachHTML(end){
 const TREE_TIERS = ["stone", "iron", "bronze", "gold", "radiant"];
 const TREE_LEVELS = ["Unseen", "Shown", "Drilling", "Hits in rolling", "Reliable"];
 const TREE_FAMILIES = [["mount", "Mount"], ["side", "Side control"], ["back", "Back"], ["half", "Half guard"],
-  ["guard", "Guard"], ["standing", "Standing"], ["rune", "Other"]];
+  ["guard", "Guard"], ["standing", "Standing"], ["finish", "Finish"], ["rune", "Other"]];
+const TECH_KINDS = [["pass", "Pass"], ["sweep", "Sweep"], ["escape", "Escape"], ["transition", "Transition"],
+  ["submission", "Submission"], ["takedown", "Takedown"], ["control", "Control"]];
 const tid = () => "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-function seedTree(){
-  const now = new Date().toISOString(), t = { v:1, nodes:{}, order:{ top:[], bottom:[] } };
-  [["standing", "Standing"], ["mount", "Mount"], ["side", "Side control"], ["back", "Back"], ["half", "Half guard"], ["guard", "Guard"]]
-    .forEach(([id, name]) => t.nodes[id] = { id, name, family:id, parent:null, m:1, sub:"", note:"", opts:[], created:now, updated:now });
-  t.order.top = ["mount", "side", "back", "half", "guard"];
-  t.order.bottom = ["guard", "half", "mount", "side", "back"];
-  return t;
-}
 function T(){
   if(!S.tree || typeof S.tree !== "object" || !S.tree.nodes) S.tree = seedTree();
   if(!S.tree.order) S.tree.order = { top:[], bottom:[] };
@@ -2780,8 +2908,8 @@ function tpath(id){
 }
 function tlabel(id){ return tpath(id).map(i => tnode(i).name).join(" › "); }
 function troots(side){
-  const all = Object.values(T().nodes).filter(n => !n.parent && n.id !== "standing");
-  const ord = (T().order[side] || []).filter(id => tnode(id) && !tnode(id).parent);
+  const all = Object.values(T().nodes).filter(n => !n.parent && n.id !== "standing" && n.id !== "finish");
+  const ord = (T().order[side] || []).filter(id => tnode(id) && !tnode(id).parent && id !== "finish");
   return ord.map(tnode).concat(all.filter(n => !ord.includes(n.id)).sort((a, b) => (a.created || "").localeCompare(b.created || "")));
 }
 function tdescendants(id){
@@ -2812,7 +2940,7 @@ function titem(n, side){
 function toptHTML(n, o){
   const dest = o.to && tnode(o.to);
   return '<li><button class="topt" data-act="t-opt" data-id="' + esc(n.id) + '" data-oid="' + esc(o.id) + '">' + tchip(o.m) +
-    '<span>' + esc(o.text) + (dest ? '<span class="tarrow">→ ' + esc(dest.name) + (o.toSide ? " · " + o.toSide : "") + "</span>" : "") +
+    '<span>' + esc(o.text) + (dest ? '<span class="tarrow">→ ' + esc(dest.name) + (o.toSide ? " · " + o.toSide : "") + (o.kind ? " · " + o.kind : "") + "</span>" : "") +
     (o.note ? '<span class="tsub">' + esc(o.note) + "</span>" : "") + "</span></button></li>";
 }
 const T_FLOURISH = '<svg class="tflourish" viewBox="0 0 200 14" fill="none" stroke="currentColor" stroke-width="1"><path d="M2 7h74M124 7h74"/><path d="M84 7c4-6 12-6 16 0 4 6 12 6 16 0M100 1.5v11" stroke-linecap="round"/><path d="M80 7l-3-3-3 3 3 3z M126 7l-3-3-3 3 3 3z" fill="currentColor"/></svg>';
@@ -2867,12 +2995,194 @@ function renderTree(){
         esc(x.opt.text) + "</button>").join("") + "</div>" : "") +
       '<div class="tsec"><h2>Notes</h2><textarea id="tnote" class="tnote" placeholder="Anything about ' + esc(here.name) + '…">' + esc(here.note || "") + "</textarea></div></div>";
   }
-  box.innerHTML =
-    '<header class="thead"><img class="temblem" alt="" src="tree/badges/standing-radiant.svg"><div class="tkicker">The Grappler’s</div><h1 class="th1">Codex</h1>' + T_FLOURISH +
+  const head = '<header class="thead"><img class="temblem" alt="" src="tree/badges/standing-radiant.svg"><div class="tkicker">The Grappler’s</div><h1 class="th1">Codex</h1>' + T_FLOURISH +
       '<button class="gear tgear" data-act="setup" aria-label="Setup">⚙</button></header>' +
+    '<div class="tviews"><button class="' + (treeView === "list" ? "on" : "") + '" data-act="t-view" data-v="list">List</button>' +
+      '<button class="' + (treeView === "map" ? "on" : "") + '" data-act="t-view" data-v="map">Map</button></div>';
+  if(treeView === "map"){
+    box.innerHTML = head + (treeUndo ? '<div class="tundo">' + esc(treeUndo.label) + ' <button data-act="t-undo">Undo</button></div>' : "") + mapToolbarHTML();
+    mountMap();
+    return;
+  }
+  if(cyInst){ try{ mapViewport = { pan: cyInst.pan(), zoom: cyInst.zoom() }; cyInst.destroy(); }catch(_){} cyInst = null; }
+  box.innerHTML = head +
     '<input id="tq" class="tsearch" type="search" placeholder="Search the codex…" value="' + esc(treeQuery) + '" autocomplete="off">' +
     (treeUndo ? '<div class="tundo">' + esc(treeUndo.label) + ' <button data-act="t-undo">Undo</button></div>' : "") +
     (q ? "" : '<nav class="tcrumbs">' + crumbs + "</nav>") + body;
+}
+
+/* ── the map (Cytoscape.js, vendored) ───────────────────────
+   The map is only a view of S.tree: node positions (x, y) and the
+   options that lead somewhere are the single source of truth, shared
+   with the list. Modes: view (tap to open), move (drag to arrange,
+   saved), connect (drag badge → badge to make a technique).
+   Fog of war: unlocked positions, plus their neighbours as dim
+   frontier; "show all" lifts the fog. */
+let treeView = "list", mapMode = "view", mapShowAll = false;
+let cyInst = null, mapViewport = null, cyPromise = null;
+const KIND_COLOR = { pass:"#d9ad45", sweep:"#d0703f", escape:"#aab4bd", transition:"#b9a57a",
+                     submission:"#c94a3a", takedown:"#b07a3c", control:"#7d6c52" };
+const TIER_GLOW = [null, ["#cfd6dc", 4, .14], ["#d58a42", 9, .24], ["#f0c24e", 13, .34], ["#ffe08a", 20, .5]];
+
+function loadCy(){
+  if(window.CytoscapeBundle) return Promise.resolve(window.CytoscapeBundle.default);
+  if(!cyPromise) cyPromise = new Promise((resolve, reject) => {
+    const sc = document.createElement("script");
+    sc.src = "vendor/cytoscape-bundle.js";
+    sc.onload = () => window.CytoscapeBundle ? resolve(window.CytoscapeBundle.default) : reject(new Error("map library"));
+    sc.onerror = () => { cyPromise = null; reject(new Error("map library")); };
+    document.head.appendChild(sc);
+  });
+  return cyPromise;
+}
+
+function tdepth(n){ let d = 0; for(let x = n; x && x.parent && d < 50; x = tnode(x.parent)) d++; return d; }
+/* Which nodes the map shows. Unlocked positions always; a position at
+   Drilling or above also reveals its variants and where its techniques
+   lead, as dim frontier — the map grows as you progress. Finish is never
+   drawn: submissions show as a count on their position instead. */
+function mapVisible(){
+  const nodes = T().nodes;
+  const all = Object.keys(nodes).filter(id => id !== "finish");
+  if(mapShowAll) return new Set(all);
+  const vis = new Set(all.filter(id => (nodes[id].m || 0) > 0));
+  all.forEach(id => {
+    const n = nodes[id];
+    if((n.m || 0) < 2) return;
+    tkids(id).forEach(k => vis.add(k.id));
+    (n.opts || []).forEach(o => { if(o.to && o.to !== "finish" && nodes[o.to]) vis.add(o.to); });
+  });
+  return vis;
+}
+function subCount(n){
+  const subs = (n.opts || []).filter(o => o.to === "finish" || o.kind === "submission");
+  return subs.length ? " ⚔ " + subs.filter(o => (o.m || 0) > 0).length + "/" + subs.length : "";
+}
+function mapPosition(n, i){
+  if(typeof n.x === "number" && typeof n.y === "number") return { x:n.x, y:n.y };
+  const p = n.parent && tnode(n.parent);
+  if(p){ const b = mapPosition(p, 0), k = tkids(p.id).findIndex(c => c.id === n.id); return { x: b.x + 120 + 30 * k, y: b.y + 80 + 70 * k }; }
+  return { x: 480, y: 120 * (i || 0) };
+}
+/* Elements for Cytoscape — pure, so it can be tested without a canvas. */
+function mapElements(){
+  const vis = mapVisible(), nodes = [], edges = [];
+  Object.values(T().nodes).forEach((n, i) => {
+    if(!vis.has(n.id)) return;
+    const d = tdepth(n), m = n.m || 0;
+    nodes.push({ group:"nodes", data:{ id:n.id, label:n.name + subCount(n), img:"tree/badges/" + tfamily(n) + "-" + TREE_TIERS[m] + ".svg",
+      size: n.id === "finish" ? 58 : d === 0 ? 62 : d === 1 ? 48 : 40, tier:m },
+      position: mapPosition(n, i), classes: (m === 0 ? "ghost " : "") + "t" + m });
+    if(n.parent && vis.has(n.parent)) edges.push({ group:"edges", data:{ id:"v-" + n.id, source:n.parent, target:n.id }, classes:"variant" });
+  });
+  Object.values(T().nodes).forEach(n => (n.opts || []).forEach(o => {
+    if(!o.to || o.to === "finish" || !vis.has(n.id) || !vis.has(o.to)) return;
+    const k = o.kind || "transition", m = o.m || 0;
+    edges.push({ group:"edges", data:{ id:o.id, source:n.id, target:o.to, nodeId:n.id, kind:k, color: KIND_COLOR[k] || KIND_COLOR.transition,
+      label: (o.side === "top" ? "▲ " : "▼ ") + o.text, tier:m }, classes:"tech" + (m === 0 ? " ghost" : "") });
+  }));
+  return { nodes, edges };
+}
+function mapCounts(){
+  const all = Object.values(T().nodes).filter(n => n.id !== "finish");
+  const opts = all.flatMap(n => (n.opts || []).filter(o => o.to));
+  return { pos: all.filter(n => (n.m || 0) > 0).length, posAll: all.length, tech: opts.filter(o => (o.m || 0) > 0).length, techAll: opts.length };
+}
+function mapStyle(){
+  const st = [
+    { selector:"node", style:{ width:"data(size)", height:"data(size)", shape:"ellipse", "background-image":"data(img)", "background-fit":"contain",
+      "background-opacity":0, "border-width":0, label:"data(label)", color:"#e8d6a6", "font-family":"Fell, Georgia, serif", "font-size":11,
+      "text-valign":"bottom", "text-margin-y":5, "text-wrap":"wrap", "text-max-width":96, "text-outline-color":"#0e0b08", "text-outline-width":2.5 } },
+    { selector:"node.ghost", style:{ opacity:.42, color:"#8a7a5e" } },
+    { selector:"node:selected", style:{ "outline-width":2, "outline-color":"#f6dc8f", "outline-offset":3 } },
+    { selector:"edge", style:{ "curve-style":"bezier", width:2, "line-color":"data(color)", "target-arrow-color":"data(color)", "target-arrow-shape":"triangle",
+      "arrow-scale":.9, label:"data(label)", "font-size":8.5, color:"#cdbb98", "font-family":"Fell, Georgia, serif", "text-rotation":"autorotate",
+      "text-outline-color":"#0e0b08", "text-outline-width":2.5 } },
+    { selector:"edge.ghost", style:{ "line-style":"dashed", "line-dash-pattern":[5, 5], opacity:.3, label:"" } },
+    { selector:"edge.variant", style:{ "line-style":"dotted", width:1.2, "line-color":"#5a4a35", "target-arrow-shape":"none", label:"" } },
+    { selector:".eh-handle", style:{ "background-color":"#f6dc8f", width:14, height:14, shape:"ellipse", "overlay-opacity":0, "border-width":0, label:"" } },
+    { selector:".eh-preview, .eh-ghost-edge", style:{ "line-color":"#f6dc8f", "target-arrow-color":"#f6dc8f", "target-arrow-shape":"triangle", width:2, label:"" } },
+    { selector:".eh-hover", style:{ "outline-width":3, "outline-color":"#f6dc8f", "outline-offset":4 } }
+  ];
+  TIER_GLOW.forEach((g, i) => { if(g) st.splice(2, 0, { selector:"node.t" + i, style:{ "underlay-color":g[0], "underlay-padding":g[1], "underlay-opacity":g[2], "underlay-shape":"ellipse" } }); });
+  return st;
+}
+function mapToolbarHTML(){
+  const c = mapCounts();
+  return '<div class="tmapbar">' +
+      ["view", "move", "connect"].map(m => '<button class="' + (m === mapMode ? "on" : "") + '" data-act="t-mode" data-v="' + m + '">' +
+        { view:"View", move:"Move", connect:"Connect" }[m] + "</button>").join("") +
+      '<button data-act="t-fog">' + (mapShowAll ? "Fog" : "Show all") + "</button>" +
+      '<button data-act="t-fit">Fit</button></div>' +
+    '<p class="tmaphint">' + { view:"Tap a badge to open it, an arrow to edit it. Pinch to zoom.",
+      move:"Drag badges to arrange the map. Positions are saved.",
+      connect:"Drag from one badge onto another to create a technique." }[mapMode] + "</p>" +
+    '<div id="tmap" class="tmap"></div>' +
+    '<p class="tcount">' + c.pos + " of " + c.posAll + " positions unlocked · " + c.tech + " of " + c.techAll + " techniques</p>" +
+    '<div class="tlegend">' + TECH_KINDS.map(([k, l]) => '<span><i style="background:' + KIND_COLOR[k] + '"></i>' + l + "</span>").join("") +
+      '<span><i class="dash"></i>Locked</span><span>▲ top · ▼ bottom</span><span>⚔ submissions</span></div>' +
+    '<p class="tmaphint">Raise a position to Drilling to reveal what lies beyond it.</p>';
+}
+function mountMap(){
+  const el = document.getElementById("tmap");
+  if(!el) return;
+  if(cyInst){ try{ mapViewport = { pan: cyInst.pan(), zoom: cyInst.zoom() }; cyInst.destroy(); }catch(_){} cyInst = null; }
+  loadCy().then(cytoscape => {
+    if(!document.body.contains(el)) return;
+    const els = mapElements();
+    const cy = cytoscape({ container: el, elements: els.nodes.concat(els.edges), style: mapStyle(), layout:{ name:"preset" },
+      minZoom:.25, maxZoom:2.5, wheelSensitivity:.3, boxSelectionEnabled:false, autoungrabify: mapMode !== "move" });
+    cyInst = cy;
+    if(mapViewport){ cy.zoom(mapViewport.zoom); cy.pan(mapViewport.pan); } else cy.fit(undefined, 24);
+    cy.on("tap", "node", ev => {
+      if(mapMode !== "view") return;
+      treeView = "list"; treePath = tpath(ev.target.id()); renderTree();
+    });
+    cy.on("tap", "edge.tech", ev => { if(mapMode !== "connect") openOptEdit(ev.target.data("nodeId"), ev.target.id()); });
+    cy.on("dragfree", "node", ev => {
+      const n = tnode(ev.target.id()), p = ev.target.position();
+      if(n){ n.x = Math.round(p.x); n.y = Math.round(p.y); save(true); }
+    });
+    if(mapMode === "connect" && cy.edgehandles){
+      const eh = cy.edgehandles({ snap:true, snapThreshold:28, hoverDelay:120, noEdgeEventsInDraw:true, disableBrowserGestures:true,
+        canConnect: (s, t) => !s.same(t) });
+      eh.enableDrawMode();
+      cy.on("ehcomplete", (ev, source, target, added) => { added.remove(); openNewTech(source.id(), target.id()); });
+    }
+  }).catch(() => {
+    const e2 = document.getElementById("tmap");
+    if(e2) e2.innerHTML = '<p class="tempty" style="padding:30px">The map library could not load. Open the app once with internet so it can be stored for offline use.</p>';
+  });
+}
+/* A technique drawn on the map: name it, then it is an option of the source. */
+function openNewTech(fromId, toId){
+  const a = tnode(fromId), b = tnode(toId);
+  if(!a || !b) return;
+  openModal("New technique",
+    '<p style="margin:0 0 12px;color:var(--dim)">' + esc(a.name) + " → " + esc(b.name) + "</p>" +
+    '<label class="fld"><span class="lbl">Name</span><input type="text" id="nt-name" placeholder="e.g. Knee cut pass"></label>' +
+    '<div class="fld"><span class="lbl">Who does it</span><div class="seg"><button id="nt-top" class="on">Top</button><button id="nt-bot">Bottom</button></div></div>' +
+    '<div class="fld"><span class="lbl">Ends up as</span><div class="seg"><button id="nt-et" class="on">Top</button><button id="nt-eb">Bottom</button></div></div>' +
+    '<div class="fld"><span class="lbl">Type</span><div class="chips" id="nt-k">' +
+      TECH_KINDS.map(([k, l], i) => '<button class="chip' + (i === 0 ? " on" : "") + '" data-k="' + k + '">' + l + "</button>").join("") + "</div></div>" +
+    '<div class="fld"><span class="lbl">Mastery</span><div class="chips" id="nt-m">' +
+      TREE_LEVELS.map((l, i) => '<button class="chip' + (i === 1 ? " on" : "") + '" data-m="' + i + '">' + l + "</button>").join("") + "</div></div>" +
+    '<button class="big-btn" id="nt-save">Add technique</button>');
+  let side = "top", toSide = b.id === "finish" ? null : "top";
+  const pair = (x, y, v, set) => { document.getElementById(x).onclick = () => { set("top"); document.getElementById(x).classList.add("on"); document.getElementById(y).classList.remove("on"); };
+                                    document.getElementById(y).onclick = () => { set("bottom"); document.getElementById(y).classList.add("on"); document.getElementById(x).classList.remove("on"); }; };
+  pair("nt-top", "nt-bot", side, v => side = v);
+  pair("nt-et", "nt-eb", toSide, v => toSide = v);
+  ["nt-k", "nt-m"].forEach(id => { const c = document.getElementById(id); c.onclick = ev => { const x = ev.target.closest(".chip"); if(!x) return; c.querySelectorAll(".chip").forEach(y => y.classList.toggle("on", y === x)); }; });
+  document.getElementById("nt-name").focus();
+  document.getElementById("nt-save").onclick = () => {
+    const text = document.getElementById("nt-name").value.trim();
+    if(!text) return;
+    a.opts = a.opts || [];
+    a.opts.push({ id: tid(), side, text, to: b.id, toSide: b.id === "finish" ? null : toSide, m: +document.querySelector("#nt-m .chip.on").dataset.m,
+                  kind: document.querySelector("#nt-k .chip.on").dataset.k, note:"" });
+    ttouch(a); closeModal(); treeSave(); pulse("Technique added");
+  };
 }
 
 /* ── editing ──────────────────────────────────────────────── */
@@ -2959,6 +3269,8 @@ function openOptEdit(nodeId, oid){
       nodeOptions([]).map(x => '<option value="' + esc(x.id) + '"' + (x.id === o.to ? " selected" : "") + ">" + esc(x.label) + "</option>").join("") + "</select></label>" +
     '<div class="fld"><span class="lbl">…ending up as</span><div class="seg"><button id="to-ts-top" class="' + (o.toSide === "top" ? "on" : "") + '">Top</button>' +
       '<button id="to-ts-bot" class="' + (o.toSide === "bottom" ? "on" : "") + '">Bottom</button></div></div>' +
+    '<div class="fld"><span class="lbl">Type</span><div class="chips" id="to-k">' +
+      TECH_KINDS.map(([k, l]) => '<button class="chip' + (k === (o.kind || "transition") ? " on" : "") + '" data-k="' + k + '">' + l + "</button>").join("") + "</div></div>" +
     '<label class="fld"><span class="lbl">Detail</span><input type="text" id="to-note" value="' + esc(o.note || "") + '" placeholder="key detail, grip, timing…"></label>' +
     '<div class="subacts"><button class="sub key" id="to-save">Save</button><button class="sub" id="to-del" style="color:var(--red);border-color:var(--red)">Delete</button></div>');
   let side = o.side, toSide = o.toSide || null;
@@ -2969,12 +3281,15 @@ function openOptEdit(nodeId, oid){
   document.getElementById("to-ts-bot").onclick = () => { toSide = toSide === "bottom" ? null : "bottom"; segs("to-ts-top", "to-ts-bot", toSide); };
   const mc = document.getElementById("to-m");
   mc.onclick = ev => { const b = ev.target.closest("[data-m]"); if(!b) return; mc.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === b)); };
+  const kc = document.getElementById("to-k");
+  kc.onclick = ev => { const b = ev.target.closest("[data-k]"); if(!b) return; kc.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === b)); };
   document.getElementById("to-save").onclick = () => {
     const text = document.getElementById("to-text").value.trim();
     if(!text) return;
     o.text = text; o.side = side; o.m = +((mc.querySelector(".chip.on") || {}).dataset.m || 0);
     o.to = document.getElementById("to-to").value || null; o.toSide = o.to ? toSide : null;
     o.note = document.getElementById("to-note").value.trim();
+    o.kind = (kc.querySelector(".chip.on") || {}).dataset.k || o.kind || "transition";
     ttouch(n); closeModal(); treeSave(); pulse("Saved");
   };
   document.getElementById("to-del").onclick = () => {
@@ -3009,6 +3324,10 @@ function treeAction(act, btn){
     case "t-addkid": openNewNode(treePath[treePath.length - 1]); break;
     case "t-addroot": openNewNode(null); break;
     case "t-edit":  openNodeEdit(treePath[treePath.length - 1]); break;
+    case "t-view":  treeView = btn.dataset.v; renderTree(); break;
+    case "t-mode":  mapMode = btn.dataset.v; renderTree(); break;
+    case "t-fog":   mapShowAll = !mapShowAll; renderTree(); break;
+    case "t-fit":   if(cyInst) cyInst.fit(undefined, 24); break;
     case "t-undo":
       if(treeUndo){ S.tree = treeUndo.tree; treePath = treeUndo.path; treeUndo = null; treeSave(); pulse("Restored"); }
       break;

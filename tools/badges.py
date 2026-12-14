@@ -12,6 +12,24 @@ METAL = {   # highlight, mid, shadow, glow
 }
 TIERS = list(METAL)
 
+def _rect(cx, cy, w, h, deg):
+    """Polygon path for a w×h rectangle centred at cx,cy, rotated by deg."""
+    a = math.radians(deg); c, s = math.cos(a), math.sin(a)
+    pts = [(-w/2, -h/2), (w/2, -h/2), (w/2, h/2), (-w/2, h/2)]
+    return "M" + " L".join(f"{cx + x*c - y*s:.1f} {cy + x*s + y*c:.1f}" for x, y in pts) + " Z"
+
+def _sword(deg):
+    """A sword pointing up, rotated about the centre: blade, guard, grip, pommel."""
+    a = math.radians(deg); c, s = math.cos(a), math.sin(a)
+    at = lambda x, y: (64 + x*c - y*s, 64 + x*s + y*c)
+    parts = []
+    bx, by = at(0, -8); parts.append(_rect(bx, by, 5.5, 40, deg))           # blade
+    tx, ty = at(0, -30); parts.append(_rect(tx, ty, 3.8, 5, deg))           # tip
+    gx, gy = at(0, 13); parts.append(_rect(gx, gy, 17, 3.6, deg))           # guard
+    hx, hy = at(0, 19); parts.append(_rect(hx, hy, 3.4, 9, deg))            # grip
+    px, py = at(0, 25.5); parts.append(f"M{px+3.3:.1f} {py:.1f} a3.3 3.3 0 1 1 -6.6 0 a3.3 3.3 0 1 1 6.6 0")
+    return " ".join(parts)
+
 # Emblems drawn in a 128-box, centred on 64,64, roughly 44 px tall.
 EMBLEMS = {
   # planted greatsword: the neutral stance
@@ -24,6 +42,8 @@ EMBLEMS = {
   "back":     ("stroke", "M60 86 c-12 -1 -19 -10 -19 -21 c0 -12 9 -21 21 -21 c11 0 18 8 18 17 c0 9 -7 15 -15 15 c-7 0 -12 -5 -12 -11 c0 -5 4 -9 9 -9"),
   # heater shield with a boss: guard
   "guard":    ("fill", "M64 34 l22 7 v14 c0 15 -9 26 -22 32 c-13 -6 -22 -17 -22 -32 v-14 z M64 50 a7 7 0 1 0 .01 0"),
+  # crossed swords: the finish (submissions end here)
+  "finish":   ("fill", _sword(-38) + " " + _sword(38)),
   # carved rune stone: any position outside the six families
   "rune":     ("fill", "M64 32 l19 32 -19 32 -19 -32 z M64 45 v38 M54 56 l10 8 10 -8 M56 72 l8 -6 8 6"),
   # shield split by a crack, right half fallen: half guard
@@ -91,7 +111,7 @@ def badge(emblem, tier, size=128, uid=None):
     else:
         if kind == "fill":
             g.append(f'<path d="{d}" fill="#000" opacity=".7" transform="translate(0 2.2)" filter="url(#s-{uid})" fill-rule="evenodd"/>')
-            g.append(f'<path d="{d}" fill="url(#m-{uid})" stroke="{lo}" stroke-width="1.1" fill-rule="evenodd" stroke-linejoin="round"/>')
+            g.append(f'<path d="{d}" fill="url(#m-{uid})" stroke="{lo}" stroke-width="1.1" fill-rule="{"nonzero" if emblem == "finish" else "evenodd"}" stroke-linejoin="round"/>')
         else:
             g.append(f'<path d="{d}" fill="none" stroke="#000" stroke-width="8" stroke-linecap="round" opacity=".6" transform="translate(0 2.2)" filter="url(#s-{uid})"/>')
             g.append(f'<path d="{d}" fill="none" stroke="{lo}" stroke-width="8" stroke-linecap="round"/>')
